@@ -1,0 +1,23 @@
+{
+  "name": "DXF a SVG",
+  "task": "Convierte un dibujo DXF en SVG",
+  "tagline": "Abre un dibujo de CAD en Illustrator o Inkscape a su tamaño real y con sus capas.",
+  "seoTitle": "De DXF a SVG con capas y tamaño real, sin subir nada",
+  "description": "Convierte DXF a SVG gratis en tu navegador. Conserva el tamaño real, las capas, las curvas y el texto editable, y une líneas sueltas. No se sube nada.",
+  "keywords": ["dxf a svg", "convertir dxf", "conversor dxf", "autocad a illustrator", "cad a svg", "abrir dxf en illustrator", "dxf a vector", "svg para corte láser", "visor dxf"],
+  "specs": {
+    "Motor": "Nuestro propio lector de DXF, en JavaScript",
+    "Lee": "DXF de texto (ASCII), desde AutoCAD R12 hasta hoy",
+    "Dibuja": "Líneas, arcos, splines, bloques, cotas, rellenos sólidos y texto",
+    "Deja fuera": "Sombreados con patrón, presentaciones de impresión y objetos 3D",
+    "Funciona sin conexión": "Sí, una vez cargada la página"
+  },
+  "faq": [
+    { "q": "¿Se sube mi dibujo?", "a": "No. El dibujo se lee y se convierte dentro de esta pestaña, y la política de seguridad de la página le impide enviar datos a ningún sitio." },
+    { "q": "¿Se abrirá con el tamaño correcto en Illustrator?", "a": "Sí, cuando la unidad del dibujo es correcta. El tamaño original mantiene 1:1 y el SVG indica su tamaño en milímetros. Algunos archivos DXF no dicen su unidad. En ese caso la página te dice cuál ha usado y puedes cambiarla." },
+    { "q": "¿Qué pasa con mis capas?", "a": "Cada capa pasa a ser una capa con el mismo nombre. Las capas ocultas en el archivo empiezan sin marcar. Puedes marcar las que quieras o combinarlas todas en una." },
+    { "q": "¿Qué ajustes van bien para el corte láser?", "a": "Tamaño original, línea fina y unir las líneas que se tocan. Desmarca las capas que no quieras cortar, como las cotas y las notas. Comprueba el tamaño en el programa del láser antes de cortar." },
+    { "q": "¿Qué no se convierte?", "a": "Se dejan fuera los sombreados con patrón, las presentaciones de impresión, las imágenes y los objetos 3D, y la página indica lo que no ha podido dibujar. El texto se escribe en Arial si tu equipo no tiene la fuente del CAD, así que su ancho puede variar." },
+    { "q": "¿Puede abrir archivos DWG?", "a": "No. Guarda antes el dibujo como DXF de texto (ASCII) en tu programa de CAD." }
+  ]
+}

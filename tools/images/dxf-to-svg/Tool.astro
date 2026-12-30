@@ -1,0 +1,279 @@
+---
+// DXF to SVG: choose a drawing, set size, layers and lines with a live preview, then save the SVG.
+import DropZone from "../../../src/components/DropZone.astro";
+import Step from "../../../src/components/Step.astro";
+import Icon from "../../../src/components/Icon.astro";
+import { DEFAULTS, HAIRLINE_PT } from "./core.js";
+---
+<section class="tool" id="d2s-tool" aria-label="DXF to SVG">
+  <Step n={1} title="Choose your DXF file">
+    <DropZone prefix="d2s" toolId="images/dxf-to-svg" category="images" name="DXF to SVG" accept=".dxf" title="Drop your DXF file here" hint="From AutoCAD, Fusion, SolidWorks or any CAD program" button="Choose DXF file" />
+    <div class="result" id="d2s-problem" aria-live="polite" hidden></div>
+  </Step>
+
+  <Step n={2} title="Set size, layers and lines" state="later">
+    <div class="d2s-look">
+      <div class="d2s-view" id="d2s-view"><p class="res-wait">Your drawing will appear here.</p></div>
+      <p class="d2s-facts" id="d2s-facts" role="status"></p>
+      <ul class="d2s-notes" id="d2s-notes"></ul>
+    </div>
+
+    <fieldset class="choices cols">
+      <legend>Size</legend>
+      <div class="choice"><input type="radio" name="d2s-size" id="d2s-original" value="original" checked><label for="d2s-original"><b>Original size</b><small>1:1, as drawn</small></label></div>
+      <div class="choice"><input type="radio" name="d2s-size" id="d2s-fit" value="fit"><label for="d2s-fit"><b>Fit to artboard</b><small>Centred, with a small margin</small></label></div>
+      <div class="choice"><input type="radio" name="d2s-size" id="d2s-scale" value="scale"><label for="d2s-scale"><b>Scale by percent</b><small>2% is a 1:50 drawing</small></label></div>
+    </fieldset>
+    <div class="row-fields">
+      <label class="field"><span>One drawing unit is</span>
+        <select id="d2s-units">
+          <option value="file">Read from the file</option><option value="mm">1 millimetre</option><option value="cm">1 centimetre</option><option value="m">1 metre</option>
+          <option value="in">1 inch</option><option value="ft">1 foot</option><option value="pt">1 point</option>
+        </select>
+      </label>
+      <label class="field" id="d2s-page-f" hidden><span>Artboard</span>
+        <select id="d2s-page"><option value="a4">A4</option><option value="a3">A3</option><option value="a2">A2</option><option value="a1">A1</option><option value="letter">US Letter</option><option value="custom">Custom</option></select>
+      </label>
+      <label class="field" id="d2s-w-f" hidden><span>Width (mm)</span><input type="number" id="d2s-w" value={DEFAULTS.pageWidth} min="1" inputmode="decimal"></label>
+      <label class="field" id="d2s-h-f" hidden><span>Height (mm)</span><input type="number" id="d2s-h" value={DEFAULTS.pageHeight} min="1" inputmode="decimal"></label>
+      <label class="field" id="d2s-percent-f" hidden><span>Percent</span><input type="number" id="d2s-percent" value="100" min="0.001" step="any" inputmode="decimal"></label>
+    </div>
+
+    <fieldset class="field" id="d2s-layers-f">
+      <legend>Layers</legend>
+      <p class="hint" id="d2s-layers-none">The layers in your file appear here.</p>
+      <div class="actions" id="d2s-layers-all" hidden>
+        <button class="btn quiet small" type="button" id="d2s-all">Tick all</button>
+        <button class="btn quiet small" type="button" id="d2s-clear">Untick all</button>
+      </div>
+      <div class="d2s-layers" id="d2s-layers"></div>
+      <label class="check"><input type="checkbox" id="d2s-merge"> Merge layers into one</label>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>Line width</legend>
+      <div class="seg">
+        <input type="radio" name="d2s-lines" id="d2s-l-file" value="file" checked><label for="d2s-l-file">From the file</label>
+        <input type="radio" name="d2s-lines" id="d2s-l-hair" value="hairline"><label for="d2s-l-hair">Hairline</label>
+        <input type="radio" name="d2s-lines" id="d2s-l-fixed" value="fixed"><label for="d2s-l-fixed">One width</label>
+      </div>
+      <label class="check" id="d2s-scale-lines-f"><input type="checkbox" id="d2s-scale-lines"> Scale line widths with the drawing</label>
+      <small class="hint" id="d2s-hair-note" hidden>{HAIRLINE_PT} pt (0.001 inch), the width many laser cutters read as a cut.</small>
+      <label class="field d2s-short" id="d2s-width-f" hidden><span>Width (pt)</span><input type="number" id="d2s-width" value={DEFAULTS.lineWidth} min="0.01" max="100" step="any" inputmode="decimal"></label>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>Colours</legend>
+      <div class="seg">
+        <input type="radio" name="d2s-colours" id="d2s-c-file" value="file" checked><label for="d2s-c-file">From the file</label>
+        <input type="radio" name="d2s-colours" id="d2s-c-black" value="black"><label for="d2s-c-black">All black</label>
+      </div>
+      <small class="hint">White lines turn black, so they show on a white artboard.</small>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>Paths and text</legend>
+      <label class="check"><input type="checkbox" id="d2s-join" checked> Join touching lines into one path</label>
+      <label class="check"><input type="checkbox" id="d2s-text" checked> Keep text, as text you can edit</label>
+    </fieldset>
+
+    <button class="btn run" id="d2s-go" type="button" disabled><Icon name="bezier-curve" />Make SVG</button>
+  </Step>
+
+  <Step n={3} title="Save it" state="later">
+    <div class="result" id="d2s-result" aria-live="polite"><p class="res-wait">Your SVG will appear here.</p></div>
+  </Step>
+</section>
+
+<style>
+  .d2s-look { display: grid; gap: 8px; }
+  /* White in dark mode too: the drawing's black lines need it, and it is what the artboard looks like. */
+  .d2s-view :global(.pv) { display: block; }
+  .d2s-view :global(img) { display: block; width: 100%; height: clamp(240px, 42vw, 460px); padding: 12px; object-fit: contain; background: #fff; border: 1.5px solid var(--hair); border-radius: var(--r-lg); }
+  .d2s-facts { font-weight: 650; }
+  .d2s-facts:empty, .d2s-notes:empty { display: none; }
+  .d2s-notes { margin: 0; padding-left: 20px; font-size: 15px; color: var(--soft); }
+  .d2s-layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 0 16px; }
+  .d2s-layers :global(.check) { min-width: 0; }
+  .d2s-layers :global(.d2s-name) { min-width: 0; overflow-wrap: anywhere; }
+  .d2s-layers :global(.d2s-swatch) { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--edge); }
+  .d2s-short { max-width: 200px; }
+</style>
+
+<script>
+  import { DEFAULTS, ILLUSTRATOR_MAX_MM, svgName } from "./core.js";
+  import { wireDrop, compactDrop, downloadLink, fmtBytes, showBusy, showDone, showError, showWait } from "../../../src/lib/files";
+  import { viewable, viewLabel } from "../../../src/lib/expand";
+  import { stepTo } from "../../../src/lib/steps";
+  const $ = (id: string) => document.getElementById(id)!;
+  const box = (id: string) => $(id) as HTMLInputElement;
+  const root = $("d2s-tool"), view = $("d2s-view"), facts = $("d2s-facts"), notes = $("d2s-notes"), layerList = $("d2s-layers"), problem = $("d2s-problem"), result = $("d2s-result");
+  const go = $("d2s-go") as HTMLButtonElement;
+  const WAIT = "Your SVG will appear here.";
+
+  type Layer = { name: string; colour: string; hidden: boolean; objects: number };
+  type Facts = { layers: Layer[]; units: { name: string; mm: number; known: boolean }; skipped: Record<string, number> };
+  type Drawn = { svg: string; drawing: number[]; artboard: number[]; percent: number; paths: number; closed: number };
+
+  const LOAD_FAILED = "The converter could not load. Reload the page and try again.";
+  const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+  const waiting = new Map<number, { ok: (r: any) => void; fail: (e: Error) => void }>();
+  let nextId = 1;
+  worker.onmessage = ({ data }) => {
+    const job = waiting.get(data.id);
+    waiting.delete(data.id);
+    if (data.ok) job?.ok(data.result); else job?.fail(new Error(data.message));
+  };
+  worker.onerror = () => {
+    for (const job of waiting.values()) job.fail(new Error(LOAD_FAILED));
+    waiting.clear();
+  };
+  const ask = <T,>(message: object, transfer: Transferable[] = []) => new Promise<T>((ok, fail) => {
+    const id = nextId++;
+    waiting.set(id, { ok, fail });
+    worker.postMessage({ id, ...message }, transfer);
+  });
+
+  let file: File | null = null, doc: Facts | null = null;
+  let turn = 0; // counts previews, so a slow old one never replaces a newer one
+  let shown: Blob | null = null, url = "";
+
+  const picked = (name: string) => (document.querySelector(`input[name="${name}"]:checked`) as HTMLInputElement).value;
+  const options = (): typeof DEFAULTS => ({
+    size: picked("d2s-size"), page: box("d2s-page").value, pageWidth: +box("d2s-w").value, pageHeight: +box("d2s-h").value, percent: +box("d2s-percent").value,
+    units: box("d2s-units").value,
+    layers: [...layerList.querySelectorAll<HTMLInputElement>("input")].flatMap((el, i) => (el.checked ? [doc!.layers[i].name] : [])) as any,
+    mergeLayers: box("d2s-merge").checked, lines: picked("d2s-lines"), scaleLines: box("d2s-scale-lines").checked, lineWidth: Math.max(0.01, +box("d2s-width").value || DEFAULTS.lineWidth),
+    colours: picked("d2s-colours"), join: box("d2s-join").checked, text: box("d2s-text").checked,
+  });
+
+  /** "120 × 80 mm", in metres when large, and in inches for a drawing in inches or feet. */
+  function sizeText([w, h]: number[], units: string) {
+    const [name, mm] = ["in", "ft", "mils", "yards", "miles", "microinches"].includes(units) ? ["in", 25.4] as const : Math.max(w, h) >= 10000 ? ["m", 1000] as const : ["mm", 1] as const;
+    const n = (v: number) => (v / mm).toLocaleString("en", { maximumFractionDigits: v / mm < 10 ? 3 : 2 });
+    return `${n(w)} × ${n(h)} ${name}`;
+  }
+  function say(o: typeof DEFAULTS, r: Drawn) {
+    const units = o.units === "file" ? doc!.units.name : o.units;
+    const ratio = r.percent > 100 ? `${+(r.percent / 100).toPrecision(3)}:1` : `1:${+(100 / r.percent).toPrecision(3)}`;
+    facts.classList.remove("err");
+    facts.textContent = `${sizeText(r.drawing, units)}, ${o.size === "original" ? "true size" : `scale ${ratio}`} · ${r.paths} path${r.paths === 1 ? "" : "s"}, ${r.closed} closed`;
+    const lines = [];
+    if (o.units === "file" && !doc!.units.known) lines.push(`The file does not say its units, so we read them as ${units === "in" ? "inches" : "millimetres"}. If the size looks wrong, change the unit.`);
+    if (Math.max(...r.artboard) > ILLUSTRATOR_MAX_MM) lines.push(`Illustrator's normal artboard stops at ${(ILLUSTRATOR_MAX_MM / 1000).toFixed(2)} m. Fit this drawing to an artboard, or scale it down.`);
+    const missing = Object.entries(doc!.skipped);
+    if (missing.length) lines.push(`Not drawn: ${missing.map(([what, n]) => `${what} (${n})`).join(", ")}.`);
+    notes.replaceChildren(...lines.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
+  }
+
+  async function preview() {
+    if (!doc) return;
+    const mine = ++turn, o = options();
+    try {
+      const r = await ask<Drawn>({ options: o, preview: true });
+      if (mine !== turn) return;
+      shown = new Blob([r.svg], { type: "image/svg+xml" });
+      const old = url;
+      url = URL.createObjectURL(shown);
+      let img = view.querySelector("img");
+      if (!img) {
+        img = new Image();
+        img.alt = "Preview of your drawing";
+        view.replaceChildren(viewable(img, viewLabel("photo"), () => ({ kind: "image", blob: shown!, name: svgName(file!.name) })));
+      }
+      img.src = url;
+      if (old) URL.revokeObjectURL(old);
+      say(o, r);
+      go.disabled = false;
+    } catch (e) {
+      if (mine !== turn) return;
+      facts.textContent = (e as Error).message;
+      facts.classList.add("err");
+      notes.replaceChildren();
+      go.disabled = true;
+    }
+  }
+
+  let timer = 0;
+  /** An option changed: the preview follows, and an SVG made before is out of date. */
+  function changed() {
+    const size = picked("d2s-size"), lines = picked("d2s-lines"), custom = size === "fit" && box("d2s-page").value === "custom";
+    $("d2s-page-f").hidden = size !== "fit";
+    $("d2s-w-f").hidden = $("d2s-h-f").hidden = !custom;
+    $("d2s-percent-f").hidden = size !== "scale";
+    $("d2s-scale-lines-f").hidden = lines !== "file";
+    $("d2s-hair-note").hidden = lines !== "hairline";
+    $("d2s-width-f").hidden = lines !== "fixed";
+    if (!doc) return;
+    if (result.querySelector("a")) { showWait(result, WAIT); stepTo(root, 2); }
+    clearTimeout(timer);
+    timer = window.setTimeout(preview, 150);
+  }
+  root.querySelector('[data-step="2"]')!.addEventListener("input", changed);
+  for (const [id, on] of [["d2s-all", true], ["d2s-clear", false]] as const) $(id).addEventListener("click", () => {
+    layerList.querySelectorAll("input").forEach((el) => { el.checked = on; });
+    changed();
+  });
+
+  function showLayers() {
+    $("d2s-layers-none").hidden = !!doc;
+    $("d2s-layers-all").hidden = !doc || doc.layers.length < 2;
+    layerList.replaceChildren(...(doc?.layers ?? []).map((l) => {
+      const label = document.createElement("label"), input = document.createElement("input"), dot = document.createElement("span"), name = document.createElement("span");
+      label.className = "check";
+      input.type = "checkbox";
+      input.checked = !l.hidden;
+      dot.className = "d2s-swatch";
+      dot.style.background = l.colour; // set through CSSOM, which the security policy allows
+      dot.setAttribute("aria-hidden", "true");
+      name.className = "d2s-name";
+      name.textContent = `${l.name} (${l.hidden ? "hidden, " : ""}${l.objects})`;
+      label.append(input, dot, name);
+      return label;
+    }));
+  }
+
+  wireDrop("d2s", async ([f]) => {
+    file = f; doc = null; turn++;
+    go.disabled = true;
+    problem.hidden = true;
+    problem.replaceChildren();
+    showWait(result, WAIT);
+    let opened: Facts | null = null;
+    try {
+      const bytes = await f.arrayBuffer();
+      opened = await ask<Facts>({ bytes }, [bytes]);
+    } catch (e) {
+      if (file !== f) return;
+      problem.hidden = false;
+      showError(problem, (e as Error).message, "This file can't be converted");
+    }
+    if (file !== f) return; // another file was chosen meanwhile
+    doc = opened;
+    showLayers();
+    compactDrop("d2s", !!doc);
+    stepTo(root, doc ? 2 : 1);
+    // Every layer hidden in the file: show them all, rather than nothing.
+    if (doc?.layers.every((l) => l.hidden)) layerList.querySelectorAll("input").forEach((el) => { el.checked = true; });
+    if (doc) await preview();
+    else { showWait(view, "Your drawing will appear here."); facts.textContent = ""; notes.replaceChildren(); }
+  });
+
+  go.addEventListener("click", async () => {
+    if (!file || !doc) return;
+    const f = file, now = turn;
+    stepTo(root, 3);
+    go.disabled = true;
+    await showBusy(result);
+    try {
+      const r = await ask<Drawn>({ options: options() });
+      if (file !== f) return;
+      const name = svgName(f.name);
+      showDone(result, "Done. Your drawing is now an SVG.", `${name} · ${sizeText(r.artboard, doc.units.name)} artboard · ${fmtBytes(new Blob([r.svg]).size)}`, downloadLink(r.svg, name, "image/svg+xml", "Download SVG"));
+      stepTo(root, 4);
+    } catch (e) {
+      if (file === f) showError(result, (e as Error).message);
+    } finally { if (now === turn) go.disabled = false; }
+  });
+  changed(); // the browser may bring back old choices after a reload
+</script>

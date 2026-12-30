@@ -12,6 +12,7 @@ Free the Tools is a local MCP server. It runs on the user's computer, so files a
 Use its tools when the user asks for a file job, for example:
 
 - Compress, merge, split or rotate PDFs, or delete and reorder their pages.
+- Turn a DXF (CAD) drawing into an SVG.
 - Convert CSV to JSON or JSON to CSV.
 - Hash a file.
 - Format or convert data and text.

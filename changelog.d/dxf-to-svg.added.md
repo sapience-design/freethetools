@@ -1,0 +1,1 @@
+- DXF to SVG (Images, Convert): open a CAD drawing in Illustrator, Inkscape or Figma at its true size, on named layers. Fit it to an artboard, pick layers, set line widths or a laser hairline, and join loose lines into closed shapes. For AI assistants too, as `convert_dxf_to_svg`.

@@ -1,0 +1,23 @@
+{
+  "name": "DXF til SVG",
+  "task": "Gjør en DXF-tegning om til SVG",
+  "tagline": "Åpne en CAD-tegning i Illustrator eller Inkscape i riktig størrelse, med navngitte lag.",
+  "seoTitle": "DXF til SVG med lag og riktig størrelse, uten å laste opp",
+  "description": "Gjør DXF om til SVG gratis i nettleseren. Behold størrelse, lag, kurver og redigerbar tekst, slå sammen løse linjer og velg linjebredde. Ingenting lastes opp.",
+  "keywords": ["dxf til svg", "konvertere dxf", "dxf konverter", "autocad til illustrator", "cad til svg", "åpne dxf i illustrator", "dxf til vektor", "laserkutting svg", "dxf visning"],
+  "specs": {
+    "Motor": "Vår egen DXF-leser, i vanlig JavaScript",
+    "Leser": "Tekst-DXF (ASCII), fra AutoCAD R12 til i dag",
+    "Tegner": "Linjer, buer, splines, blokker, mål, hele fyll og tekst",
+    "Utelater": "Mønsterskravur, utskriftsoppsett og 3D-objekter",
+    "Fungerer frakoblet": "Ja, når siden er lastet"
+  },
+  "faq": [
+    { "q": "Lastes tegningen min opp?", "a": "Nei. Tegningen leses og gjøres om i denne fanen, og sidens sikkerhetspolicy hindrer at data sendes ut." },
+    { "q": "Åpnes den i riktig størrelse i Illustrator?", "a": "Ja, når tegningens enhet er riktig. Original størrelse beholder 1:1, og SVG-filen oppgir størrelsen i millimeter. Noen DXF-filer oppgir ikke enheten. Da sier siden hvilken den brukte, og du kan endre den." },
+    { "q": "Hva skjer med lagene mine?", "a": "Hvert lag blir et lag med samme navn. Lag som er skjult i filen, er ikke krysset av fra start. Du kan krysse av for dem du vil ha, eller slå alle sammen til ett." },
+    { "q": "Hvilke innstillinger passer til laserkutting?", "a": "Original størrelse, hårstrek og sammenslåing av linjer som møtes. Fjern krysset for lag du ikke vil kutte, som mål og notater. Sjekk størrelsen i laserprogrammet før du kutter." },
+    { "q": "Hva blir ikke med?", "a": "Mønsterskravur, utskriftsoppsett, bilder og 3D-objekter utelates, og siden viser hva den ikke kunne tegne. Tekst skrives i Arial når maskinen din mangler CAD-skriften, så bredden kan bli en annen." },
+    { "q": "Kan den åpne DWG-filer?", "a": "Nei. Lagre tegningen som tekst-DXF (ASCII) i CAD-programmet først." }
+  ]
+}
