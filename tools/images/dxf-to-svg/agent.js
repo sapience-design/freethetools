@@ -11,11 +11,10 @@ export default defineTools({
     type: "object",
     properties: {
       file: file("The DXF file, saved as text (ASCII) DXF.", ["image/vnd.dxf"]),
-      size: { type: "string", enum: ["original", "fit", "scale"], description: `original = true size, fit = fit to an artboard (page), scale = percent of true size. Default: ${DEFAULTS.size}.` },
-      page: { type: "string", enum: [...Object.keys(PAGES), "custom"], description: "Artboard for size fit. It turns sideways for a wide drawing. Default: a4." },
+      scale: { type: "number", minimum: 0.001, maximum: 1000000, description: "The N in a 1:N scale: 50 is 1:50, and 0.5 is twice the size. Default: 1 (true size), or what fits when a page is chosen." },
+      page: { type: "string", enum: ["drawing", ...Object.keys(PAGES), "custom"], description: `Artboard: the drawing's own size, or a page. A page turns sideways for a wide drawing. Default: ${DEFAULTS.page}.` },
       pageWidth: { type: "number", minimum: 1, maximum: 100000, description: "Artboard width in mm, for page custom." },
       pageHeight: { type: "number", minimum: 1, maximum: 100000, description: "Artboard height in mm, for page custom." },
-      percent: { type: "number", minimum: 0.001, maximum: 100000, description: "Percent of true size, for size scale. 2 is a 1:50 drawing." },
       units: { type: "string", enum: ["file", ...Object.keys(UNITS)], description: "What one drawing unit is. Default: file, the unit the file names, or mm when it names none." },
       layers: { type: "array", items: { type: "string", minLength: 1, maxLength: 255 }, minItems: 1, maxItems: 1000, "x-setting": true, description: "Names of the layers to draw. Default: every layer that is visible in the file." },
       mergeLayers: { type: "boolean", description: "Put everything on one layer. Default: false." },
@@ -24,6 +23,7 @@ export default defineTools({
       lineWidth: { type: "number", minimum: 0.01, maximum: 100, description: "Line width in points, for lines fixed. Default: 0.5." },
       colours: { type: "string", enum: ["file", "black"], description: "Colours from the file, or all black. Default: file." },
       join: { type: "boolean", description: "Join lines whose ends touch into one path, closed where possible. Default: true." },
+      simplify: { type: "number", minimum: 0, maximum: 1000, description: "Remove points that straight lines do not need. No line moves further than this, in mm on the page. 0.05 suits most drawings. Default: 0, off." },
       text: { type: "boolean", description: "Keep text, as editable text. Default: true." },
     },
     required: ["file"],
@@ -39,7 +39,7 @@ export default defineTools({
     const [w, h] = mm(r.drawing);
     return {
       summary: `Converted the drawing to SVG: ${w} × ${h} mm, ${r.paths} path${r.paths === 1 ? "" : "s"}, ${r.closed} closed.`,
-      data: { widthMm: w, heightMm: h, artboardMm: mm(r.artboard), percent: Number(r.percent.toPrecision(4)), units: doc.units.name, unitsNamedInFile: doc.units.known, layers: doc.layers, notDrawn: doc.skipped },
+      data: { widthMm: w, heightMm: h, artboardMm: mm(r.artboard), scale: Number(r.scale.toPrecision(4)), points: r.points, units: doc.units.name, unitsNamedInFile: doc.units.known, layers: doc.layers, notDrawn: doc.skipped },
       files: [textFile(`${baseName(f.name)}.svg`, "image/svg+xml", r.svg)],
     };
   },

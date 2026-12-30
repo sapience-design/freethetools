@@ -28,10 +28,9 @@ export const PAGES = { a4: [210, 297], a3: [297, 420], a2: [420, 594], a1: [594,
 export const HAIRLINE_PT = 0.072;
 
 export const DEFAULTS = {
-  size: "original", // original | fit | scale
-  page: "a4", // a key of PAGES, or "custom" with pageWidth and pageHeight in mm
+  page: "drawing", // the drawing's own size, a key of PAGES, or "custom" with pageWidth and pageHeight in mm
   pageWidth: 300, pageHeight: 300,
-  percent: 100,
+  scale: null, // the N in 1:N; null is 1:1, or what fits when there is a page
   units: "file", // file, or a key of UNITS
   layers: null, // names to draw; null draws every layer the file shows
   mergeLayers: false,
@@ -40,6 +39,7 @@ export const DEFAULTS = {
   lineWidth: 0.5, // points, for "fixed"
   colours: "file", // file | black
   join: true,
+  simplify: 0, // how far a line may move, in mm on the page, to drop points it does not need
   text: true,
 };
 
@@ -656,6 +656,47 @@ export function joinPaths(paths, tolerance) {
   return out;
 }
 
+/**
+ * Drop the points that a run of straight lines does not need (Ramer-Douglas-Peucker). No dropped
+ * point is further than the tolerance from the new line. Curves and the path's ends stay.
+ */
+export function simplifyPath(path, tolerance) {
+  const s = [];
+  let run = [path.p], curves = false;
+  const flush = () => {
+    const keep = new Uint8Array(run.length), last = run.length - 1, todo = [];
+    keep[last] = 1;
+    // In pieces of 100 points, so a line made to be slow costs no more than any other.
+    for (let i = 0; i < last; i += 100) { const j = Math.min(i + 100, last); keep[j] = 1; todo.push([i, j]); }
+    while (todo.length) {
+      const [i, j] = todo.pop(), [ax, ay] = run[i], dx = run[j][0] - ax, dy = run[j][1] - ay, long = dx * dx + dy * dy;
+      let far = tolerance, at = 0;
+      for (let n = i + 1; n < j; n++) {
+        const x = run[n][0] - ax, y = run[n][1] - ay, t = long ? Math.min(1, Math.max(0, (x * dx + y * dy) / long)) : 0;
+        const d = Math.hypot(x - t * dx, y - t * dy);
+        if (d > far) { far = d; at = n; }
+      }
+      if (at) { keep[at] = 1; todo.push([i, at], [at, j]); }
+    }
+    for (let n = 1; n <= last; n++) if (keep[n]) s.push(run[n]);
+  };
+  for (const g of path.s) {
+    if (g.length === 2) { run.push(g); continue; }
+    flush();
+    s.push(g);
+    curves = true;
+    run = [[g[4], g[5]]];
+  }
+  flush();
+  const out = { ...path, s };
+  return path.closed && !curves && pointsOf(out) < 3 ? path : out; // a small closed shape never becomes a line
+}
+/** The number of points an editor shows: a closed path that comes back to its start counts it once. */
+function pointsOf(path) {
+  const end = endOf(path);
+  return path.s.length + (path.closed && Math.hypot(end[0] - path.p[0], end[1] - path.p[1]) < 1e-9 * (1 + Math.abs(end[0]) + Math.abs(end[1])) ? 0 : 1);
+}
+
 // ---- Writing the SVG -------------------------------------------------------------------------
 
 /** The box around paths, exact for curves: a curve turns back where its slope is zero. */
@@ -700,7 +741,7 @@ export const svgName = (name) => `${name.replace(/\.dxf$/i, "")}.svg`;
  * Draw an opened DXF as an SVG.
  * @param {ReturnType<typeof openDxf>} doc
  * @param {Partial<typeof DEFAULTS>} options
- * @param {{ preview?: boolean }} [how] preview: lines never thinner than a hair on screen
+ * @param {{ preview?: boolean }} [how] preview: on a white page, with lines never thinner than a hair on screen
  */
 export function drawSvg(doc, options = {}, { preview = false } = {}) {
   const o = { ...DEFAULTS, ...options };
@@ -715,15 +756,15 @@ export function drawSvg(doc, options = {}, { preview = false } = {}) {
   // k: points for each drawing unit.
   const real = (UNITS[o.units] ?? doc.units.mm) * PT;
   let k = real, page = null;
-  if (o.size === "scale") k = real * (o.percent / 100);
-  else if (o.size === "fit") {
+  if (o.page !== "drawing") {
     page = o.page === "custom" ? [o.pageWidth, o.pageHeight] : [...(PAGES[o.page] ?? PAGES.a4)];
     if (o.page !== "custom" && w > h) page.reverse();
     page = page.map((v) => v * PT);
     const margin = Math.min(...page) * 0.05;
     k = Math.min((page[0] - 2 * margin) / (w || 1e-9), (page[1] - 2 * margin) / (h || 1e-9));
   }
-  if (!(k > 0) || !Number.isFinite(k)) throw new Error("The size is not a number above zero.");
+  if (o.scale !== null && k > 0) k = o.scale > 0 ? real / o.scale : 0;
+  if (!(k > 0) || !Number.isFinite(k)) throw new Error("The scale and the page size must be numbers above zero.");
 
   const byWeight = (o.scaleLines ? k / real : 1) * PT;
   const strokeOf = (s) => {
@@ -755,13 +796,19 @@ export function drawSvg(doc, options = {}, { preview = false } = {}) {
     return `<text transform="matrix(${t.join(" ")} ${round(m[4])} ${round(m[5])})" font-family="${s.font && !/^arial$/i.test(s.font) ? `${esc(s.font)}, ` : ""}Arial, sans-serif" font-size="${round(s.size * size)}"${s.anchor === "start" ? "" : ` text-anchor="${s.anchor}"`} fill="${colourOf(s)}" stroke="none" xml:space="preserve">${lines}</text>`;
   };
 
-  let paths = 0, closed = 0;
+  let paths = 0, closed = 0, points = 0, pointsBefore = 0;
+  const simpler = (p) => {
+    const q = o.simplify > 0 ? simplifyPath(p, (o.simplify * PT) / k) : p;
+    pointsBefore += pointsOf(p);
+    points += pointsOf(q);
+    return q;
+  };
   /** One layer: fills at the back, then lines, then text. */
   const drawLayer = (list) => {
     const back = [], front = [], strokes = new Map();
     for (const s of list) {
       if (s.text) front.push(textOf(s));
-      else if (s.fill) { back.push(`<path fill="${colourOf(s)}" fill-rule="evenodd" stroke="none" d="${dOf(s.paths)}"/>`); paths++; }
+      else if (s.fill) { back.push(`<path fill="${colourOf(s)}" fill-rule="evenodd" stroke="none" d="${dOf(s.paths.map(simpler))}"/>`); paths++; }
       else {
         const width = Math.max(strokeOf(s), least), dash = dashOf(s, width);
         const look = `stroke="${colourOf(s)}" stroke-width="${round(width)}"${dash ? ` stroke-dasharray="${dash}"${/^0 | 0 /.test(dash) ? "" : ' stroke-linecap="butt"'}` : ""}`; // round ends only for dots: they shorten the gaps
@@ -773,7 +820,7 @@ export function drawSvg(doc, options = {}, { preview = false } = {}) {
     for (const [look, list] of strokes) for (const p of o.join ? joinPaths(list, Math.hypot(w, h) * 1e-5) : list) {
       paths++;
       if (p.closed) closed++;
-      lines.push(`<path ${look} d="${dOf([p])}"/>`);
+      lines.push(`<path ${look} d="${dOf([simpler(p)])}"/>`);
     }
     return [...back, ...lines, ...front].join("\n");
   };
@@ -787,7 +834,8 @@ export function drawSvg(doc, options = {}, { preview = false } = {}) {
     const idOf = (name) => { const id = layerId(name); let u = id; for (let n = 2; ids.has(u); n++) u = `${id}-${n}`; ids.add(u); return u; };
     body = [...byLayer].filter(([, list]) => list.length).map(([name, list]) => `<g id="${idOf(name)}" data-name="${esc(name)}" inkscape:groupmode="layer" inkscape:label="${esc(name)}">\n${drawLayer(list)}\n</g>`).join("\n");
   }
+  const sheet = preview ? `<rect width="${round(W)}" height="${round(H)}" fill="#ffffff"/>\n` : ""; // the preview shows the page itself
   // One unit inside is one point, and the size is also given in mm: every app then agrees on the size.
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${round(W / PT, 4)}mm" height="${round(H / PT, 4)}mm" viewBox="0 0 ${round(W)} ${round(H)}" fill="none" stroke-linecap="round" stroke-linejoin="round">\n${body}\n</svg>\n`;
-  return { svg, drawing: [(w * k) / PT, (h * k) / PT], artboard: [W / PT, H / PT], percent: (k / real) * 100, paths, closed };
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${round(W / PT, 4)}mm" height="${round(H / PT, 4)}mm" viewBox="0 0 ${round(W)} ${round(H)}" fill="none" stroke-linecap="round" stroke-linejoin="round">\n${sheet}${body}\n</svg>\n`;
+  return { svg, drawing: [(w * k) / PT, (h * k) / PT], artboard: [W / PT, H / PT], scale: real / k, paths, closed, points, pointsBefore };
 }

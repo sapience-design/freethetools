@@ -14,9 +14,10 @@
   },
   "faq": [
     { "q": "¿Se sube mi dibujo?", "a": "No. El dibujo se lee y se convierte dentro de esta pestaña, y la política de seguridad de la página le impide enviar datos a ningún sitio." },
-    { "q": "¿Se abrirá con el tamaño correcto en Illustrator?", "a": "Sí, cuando la unidad del dibujo es correcta. El tamaño original mantiene 1:1 y el SVG indica su tamaño en milímetros. Algunos archivos DXF no dicen su unidad. En ese caso la página te dice cuál ha usado y puedes cambiarla." },
+    { "q": "¿Se abrirá con el tamaño correcto en Illustrator?", "a": "Sí, cuando la unidad del dibujo es correcta. La escala 1:1 mantiene el tamaño real y el SVG indica su tamaño en milímetros. Algunos archivos DXF no dicen su unidad. En ese caso la página te dice cuál ha usado y puedes cambiarla." },
     { "q": "¿Qué pasa con mis capas?", "a": "Cada capa pasa a ser una capa con el mismo nombre. Las capas ocultas en el archivo empiezan sin marcar. Puedes marcar las que quieras o combinarlas todas en una." },
-    { "q": "¿Qué ajustes van bien para el corte láser?", "a": "Tamaño original, línea fina y unir las líneas que se tocan. Desmarca las capas que no quieras cortar, como las cotas y las notas. Comprueba el tamaño en el programa del láser antes de cortar." },
+    { "q": "¿Qué ajustes van bien para el corte láser?", "a": "Elige corte láser y mantén la escala 1:1. Así obtienes líneas finas, formas cerradas y nada de texto. Desmarca las capas que no quieras cortar, como las cotas. Comprueba el tamaño en el programa del láser antes de cortar." },
+    { "q": "¿Qué hace la simplificación?", "a": "Quita los puntos que las líneas rectas no necesitan, y así un dibujo pesado es más fácil de editar. Tú eliges cuánto puede moverse una línea, en milímetros sobre la página. Las curvas no cambian. 0,05 mm es un buen comienzo." },
     { "q": "¿Qué no se convierte?", "a": "Se dejan fuera los sombreados con patrón, las presentaciones de impresión, las imágenes y los objetos 3D, y la página indica lo que no ha podido dibujar. El texto se escribe en Arial si tu equipo no tiene la fuente del CAD, así que su ancho puede variar." },
     { "q": "¿Puede abrir archivos DWG?", "a": "No. Guarda antes el dibujo como DXF de texto (ASCII) en tu programa de CAD." }
   ]

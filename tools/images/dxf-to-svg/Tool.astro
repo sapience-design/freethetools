@@ -11,33 +11,49 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
     <div class="result" id="d2s-problem" hidden></div>
   </Step>
 
-  <Step n={2} title="Set size, layers and lines" state="later">
+  <Step n={2} title="Set the scale and layers" state="later">
+    <div class="d2s-wide"><div class="d2s-cols">
     <div class="d2s-look">
       <div class="d2s-view" id="d2s-view"><p class="res-wait">Your drawing will appear here.</p></div>
       <p class="d2s-facts" id="d2s-facts" role="status"></p>
       <ul class="d2s-notes" id="d2s-notes"></ul>
     </div>
 
-    <fieldset class="choices cols">
-      <legend>Size</legend>
-      <div class="choice"><input type="radio" name="d2s-size" id="d2s-original" value="original" checked><label for="d2s-original"><b>Original size</b><small>1:1, as drawn</small></label></div>
-      <div class="choice"><input type="radio" name="d2s-size" id="d2s-fit" value="fit"><label for="d2s-fit"><b>Fit to artboard</b><small>Centred, with a small margin</small></label></div>
-      <div class="choice"><input type="radio" name="d2s-size" id="d2s-scale" value="scale"><label for="d2s-scale"><b>Scale by percent</b><small>2% is a 1:50 drawing</small></label></div>
+    <div class="d2s-set">
+    <fieldset class="field">
+      <legend>What is it for?</legend>
+      <div class="seg">
+        <input type="radio" name="d2s-for" id="d2s-for-design" value="design" checked><label for="d2s-for-design">Design</label>
+        <input type="radio" name="d2s-for" id="d2s-for-laser" value="laser"><label for="d2s-for-laser">Laser cutting</label>
+      </div>
+      <small class="hint" id="d2s-for-note">Line widths and text as in the file.</small>
     </fieldset>
-    <div class="row-fields">
-      <label class="field"><span>One drawing unit is</span>
+
+    <fieldset class="field">
+      <legend>Size</legend>
+      <div class="d2s-three">
+        <label class="field"><span>Width (<span class="d2s-unit">mm</span>)</span><input type="number" id="d2s-width-of" min="0" step="any" inputmode="decimal" disabled></label>
+        <label class="field"><span>Height (<span class="d2s-unit">mm</span>)</span><input type="number" id="d2s-height-of" min="0" step="any" inputmode="decimal" disabled></label>
+        <label class="field"><span>Scale 1 :</span><input type="number" id="d2s-scale" value="1" min="0" step="any" inputmode="decimal"></label>
+      </div>
+      <small class="hint">Type any one. The others follow.</small>
+    </fieldset>
+    <div class="d2s-two">
+      <label class="field"><span>Page</span>
+        <select id="d2s-page"><option value="drawing">Drawing size</option><option value="a4">A4</option><option value="a3">A3</option><option value="a2">A2</option><option value="a1">A1</option><option value="letter">US Letter</option><option value="custom">Custom</option></select>
+      </label>
+      <label class="field"><span>Drawing unit</span>
         <select id="d2s-units">
-          <option value="file">Read from the file</option><option value="mm">1 millimetre</option><option value="cm">1 centimetre</option><option value="m">1 metre</option>
-          <option value="in">1 inch</option><option value="ft">1 foot</option><option value="pt">1 point</option>
+          <option value="file">From the file</option><option value="mm">Millimetre</option><option value="cm">Centimetre</option><option value="m">Metre</option>
+          <option value="in">Inch</option><option value="ft">Foot</option><option value="pt">Point</option>
         </select>
       </label>
-      <label class="field" id="d2s-page-f" hidden><span>Artboard</span>
-        <select id="d2s-page"><option value="a4">A4</option><option value="a3">A3</option><option value="a2">A2</option><option value="a1">A1</option><option value="letter">US Letter</option><option value="custom">Custom</option></select>
-      </label>
-      <label class="field" id="d2s-w-f" hidden><span>Width (mm)</span><input type="number" id="d2s-w" value={DEFAULTS.pageWidth} min="1" inputmode="decimal"></label>
-      <label class="field" id="d2s-h-f" hidden><span>Height (mm)</span><input type="number" id="d2s-h" value={DEFAULTS.pageHeight} min="1" inputmode="decimal"></label>
-      <label class="field" id="d2s-percent-f" hidden><span>Percent</span><input type="number" id="d2s-percent" value="100" min="0.001" step="any" inputmode="decimal"></label>
     </div>
+    <div class="d2s-two" id="d2s-custom" hidden>
+      <label class="field"><span>Page width (mm)</span><input type="number" id="d2s-w" value={DEFAULTS.pageWidth} min="1" inputmode="decimal"></label>
+      <label class="field"><span>Page height (mm)</span><input type="number" id="d2s-h" value={DEFAULTS.pageHeight} min="1" inputmode="decimal"></label>
+    </div>
+    <label class="check" id="d2s-fit-f" hidden><input type="checkbox" id="d2s-fit" checked> Pick the scale that fits the page</label>
 
     <fieldset class="field" id="d2s-layers-f">
       <legend>Layers</legend>
@@ -47,35 +63,43 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
         <button class="btn quiet small" type="button" id="d2s-clear">Untick all</button>
       </div>
       <div class="d2s-layers" id="d2s-layers"></div>
-      <label class="check"><input type="checkbox" id="d2s-merge"> Merge layers into one</label>
     </fieldset>
 
-    <fieldset class="field">
-      <legend>Line width</legend>
-      <div class="seg">
-        <input type="radio" name="d2s-lines" id="d2s-l-file" value="file" checked><label for="d2s-l-file">From the file</label>
-        <input type="radio" name="d2s-lines" id="d2s-l-hair" value="hairline"><label for="d2s-l-hair">Hairline</label>
-        <input type="radio" name="d2s-lines" id="d2s-l-fixed" value="fixed"><label for="d2s-l-fixed">One width</label>
+    <label class="field"><span>Simplify, up to (mm)</span><input type="number" id="d2s-simplify" value="0" min="0" max="1000" step="0.05" inputmode="decimal" aria-describedby="d2s-simplify-note"></label>
+    <small class="hint" id="d2s-simplify-note">Removes extra points. No line moves further than this. 0 is off.</small>
+
+    <details class="more" id="d2s-more">
+      <summary>More options: lines, colours and text</summary>
+      <div class="more-body">
+        <fieldset class="field">
+          <legend>Line width</legend>
+          <div class="seg">
+            <input type="radio" name="d2s-lines" id="d2s-l-file" value="file" checked><label for="d2s-l-file">From the file</label>
+            <input type="radio" name="d2s-lines" id="d2s-l-hair" value="hairline"><label for="d2s-l-hair">Hairline</label>
+            <input type="radio" name="d2s-lines" id="d2s-l-fixed" value="fixed"><label for="d2s-l-fixed">One width</label>
+          </div>
+          <label class="check" id="d2s-scale-lines-f"><input type="checkbox" id="d2s-scale-lines"> Scale line widths with the drawing</label>
+          <small class="hint" id="d2s-hair-note" hidden>{HAIRLINE_PT} pt (0.001 inch), the width many laser cutters read as a cut.</small>
+          <label class="field d2s-short" id="d2s-width-f" hidden><span>Width (pt)</span><input type="number" id="d2s-width" value={DEFAULTS.lineWidth} min="0.01" max="100" step="any" inputmode="decimal"></label>
+        </fieldset>
+        <fieldset class="field">
+          <legend>Colours</legend>
+          <div class="seg">
+            <input type="radio" name="d2s-colours" id="d2s-c-file" value="file" checked><label for="d2s-c-file">From the file</label>
+            <input type="radio" name="d2s-colours" id="d2s-c-black" value="black"><label for="d2s-c-black">All black</label>
+          </div>
+          <small class="hint">White lines turn black, so they show on a white page.</small>
+        </fieldset>
+        <fieldset class="field">
+          <legend>Paths, layers and text</legend>
+          <label class="check"><input type="checkbox" id="d2s-join" checked> Join touching lines into one path</label>
+          <label class="check"><input type="checkbox" id="d2s-text" checked> Keep text, as text you can edit</label>
+          <label class="check"><input type="checkbox" id="d2s-merge"> Merge layers into one</label>
+        </fieldset>
       </div>
-      <label class="check" id="d2s-scale-lines-f"><input type="checkbox" id="d2s-scale-lines"> Scale line widths with the drawing</label>
-      <small class="hint" id="d2s-hair-note" hidden>{HAIRLINE_PT} pt (0.001 inch), the width many laser cutters read as a cut.</small>
-      <label class="field d2s-short" id="d2s-width-f" hidden><span>Width (pt)</span><input type="number" id="d2s-width" value={DEFAULTS.lineWidth} min="0.01" max="100" step="any" inputmode="decimal"></label>
-    </fieldset>
-
-    <fieldset class="field">
-      <legend>Colours</legend>
-      <div class="seg">
-        <input type="radio" name="d2s-colours" id="d2s-c-file" value="file" checked><label for="d2s-c-file">From the file</label>
-        <input type="radio" name="d2s-colours" id="d2s-c-black" value="black"><label for="d2s-c-black">All black</label>
-      </div>
-      <small class="hint">White lines turn black, so they show on a white artboard.</small>
-    </fieldset>
-
-    <fieldset class="field">
-      <legend>Paths and text</legend>
-      <label class="check"><input type="checkbox" id="d2s-join" checked> Join touching lines into one path</label>
-      <label class="check"><input type="checkbox" id="d2s-text" checked> Keep text, as text you can edit</label>
-    </fieldset>
+    </details>
+    </div>
+    </div></div>
 
     <button class="btn run" id="d2s-go" type="button" disabled><Icon name="bezier-curve" />Make SVG</button>
   </Step>
@@ -86,10 +110,21 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
 </section>
 
 <style>
-  .d2s-look { display: grid; gap: 8px; }
-  /* White in dark mode too: the drawing's black lines need it, and it is what the artboard looks like. */
+  .d2s-wide { container-type: inline-size; }
+  .d2s-cols, .d2s-set { display: grid; gap: 16px; min-width: 0; }
+  .d2s-set { gap: 14px; }
+  .d2s-look { display: grid; gap: 8px; min-width: 0; }
+  .d2s-two, .d2s-three { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+  .d2s-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Side by side, the preview stays in view while the options scroll. */
+  @container (min-width: 700px) {
+    .d2s-cols { grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
+    .d2s-look { position: sticky; top: 90px; }
+    .d2s-layers { max-height: 410px; overflow: auto; padding: 3px; }
+  }
+  /* The page is white in both themes, as part of the preview. The tint around it shows where it ends. */
   .d2s-view :global(.pv) { display: block; }
-  .d2s-view :global(img) { display: block; width: 100%; height: clamp(240px, 42vw, 460px); padding: 12px; object-fit: contain; background: #fff; border: 1.5px solid var(--hair); border-radius: var(--r-lg); }
+  .d2s-view :global(img) { display: block; width: 100%; height: clamp(240px, 42vw, 460px); padding: 12px; object-fit: contain; background: var(--well); border: 1.5px solid var(--hair); border-radius: var(--r-lg); }
   .d2s-facts { font-weight: 650; }
   .d2s-notes:empty { display: none; }
   .d2s-notes { margin: 0; padding-left: 20px; font-size: 15px; color: var(--soft); }
@@ -97,6 +132,10 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
   .d2s-layers :global(.check) { min-width: 0; }
   .d2s-layers :global(.d2s-name) { min-width: 0; overflow-wrap: anywhere; }
   .d2s-layers :global(.d2s-swatch) { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--edge); }
+  .more { margin: 12px 0; border: 1.5px solid var(--hair); border-radius: var(--r); background: var(--card); }
+  .more summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; padding: 0 14px; font-weight: 650; border-radius: var(--r); }
+  .more summary:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 3px; }
+  .more-body { display: grid; gap: 4px; padding: 4px 14px 14px; }
   .d2s-short { max-width: 200px; }
 </style>
 
@@ -113,7 +152,7 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
 
   type Layer = { name: string; colour: string; hidden: boolean; objects: number };
   type Facts = { layers: Layer[]; units: { name: string; mm: number; known: boolean }; skipped: Record<string, number> };
-  type Drawn = { svg: string; drawing: number[]; artboard: number[]; percent: number; paths: number; closed: number };
+  type Drawn = { svg: string; drawing: number[]; artboard: number[]; scale: number; paths: number; closed: number; points: number; pointsBefore: number };
 
   const LOAD_FAILED = "The converter could not load. Reload the page and try again.";
   const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
@@ -139,28 +178,36 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
   let shown: Blob | null = null, url = "";
 
   const picked = (name: string) => (document.querySelector(`input[name="${name}"]:checked`) as HTMLInputElement).value;
+  const scale = box("d2s-scale"), fit = box("d2s-fit"), sides = [box("d2s-width-of"), box("d2s-height-of")];
+  let ratio = +scale.value; // the N in 1:N. The three size boxes show it, rounded
+  let trueSize = [0, 0]; // the chosen layers at 1:1, in mm
+  const IMPERIAL = ["in", "ft", "mils", "yards", "miles", "microinches"];
+  const unitName = () => (box("d2s-units").value === "file" ? doc!.units.name : box("d2s-units").value);
+  const sideMm = () => (IMPERIAL.includes(unitName()) ? 25.4 : 1);
+  const fitting = () => box("d2s-page").value !== "drawing" && fit.checked;
   const options = (): typeof DEFAULTS => ({
-    size: picked("d2s-size"), page: box("d2s-page").value, pageWidth: +box("d2s-w").value, pageHeight: +box("d2s-h").value, percent: +box("d2s-percent").value,
+    page: box("d2s-page").value, pageWidth: +box("d2s-w").value, pageHeight: +box("d2s-h").value, scale: (fitting() ? null : ratio) as any,
     units: box("d2s-units").value,
     layers: [...layerList.querySelectorAll<HTMLInputElement>("input")].flatMap((el, i) => (el.checked ? [doc!.layers[i].name] : [])) as any,
     mergeLayers: box("d2s-merge").checked, lines: picked("d2s-lines"), scaleLines: box("d2s-scale-lines").checked, lineWidth: Math.max(0.01, +box("d2s-width").value || DEFAULTS.lineWidth),
-    colours: picked("d2s-colours"), join: box("d2s-join").checked, text: box("d2s-text").checked,
+    colours: picked("d2s-colours"), join: box("d2s-join").checked, simplify: +box("d2s-simplify").value, text: box("d2s-text").checked,
   });
 
   /** "120 × 80 mm", in metres when large, and in inches for a drawing in inches or feet. */
   function sizeText([w, h]: number[], units: string) {
-    const [name, mm] = ["in", "ft", "mils", "yards", "miles", "microinches"].includes(units) ? ["in", 25.4] as const : Math.max(w, h) >= 10000 ? ["m", 1000] as const : ["mm", 1] as const;
+    const [name, mm] = IMPERIAL.includes(units) ? ["in", 25.4] as const : Math.max(w, h) >= 10000 ? ["m", 1000] as const : ["mm", 1] as const;
     const n = (v: number) => (v / mm).toLocaleString("en", { maximumFractionDigits: v / mm < 10 ? 3 : 2 });
     return `${n(w)} × ${n(h)} ${name}`;
   }
   function say(o: typeof DEFAULTS, r: Drawn) {
-    const units = o.units === "file" ? doc!.units.name : o.units;
-    const ratio = r.percent > 100 ? `${+(r.percent / 100).toPrecision(3)}:1` : `1:${+(100 / r.percent).toPrecision(3)}`;
+    const units = unitName(), count = (n: number) => n.toLocaleString("en");
+    const ratio = r.scale < 1 ? `${+(1 / r.scale).toPrecision(3)}:1` : `1:${+r.scale.toPrecision(3)}`;
     facts.classList.remove("err");
-    facts.textContent = `${sizeText(r.drawing, units)}, ${o.size === "original" ? "true size" : `scale ${ratio}`} · ${r.paths} path${r.paths === 1 ? "" : "s"}, ${r.closed} closed`;
+    facts.textContent = `${sizeText(r.drawing, units)}, ${Math.abs(r.scale - 1) < 1e-6 ? "true size" : `scale ${ratio}`} · ${r.paths} path${r.paths === 1 ? "" : "s"}, ${r.closed} closed · ${r.points < r.pointsBefore ? `${count(r.pointsBefore)} → ` : ""}${count(r.points)} points`;
     const lines = [];
     if (o.units === "file" && !doc!.units.known) lines.push(`The file does not say its units, so we read them as ${units === "in" ? "inches" : "millimetres"}. If the size looks wrong, change the unit.`);
-    if (Math.max(...r.artboard) > ILLUSTRATOR_MAX_MM) lines.push(`Illustrator's normal artboard stops at ${(ILLUSTRATOR_MAX_MM / 1000).toFixed(2)} m. Fit this drawing to an artboard, or scale it down.`);
+    if (Math.max(...r.artboard) > ILLUSTRATOR_MAX_MM) lines.push(`Illustrator's normal artboard stops at ${(ILLUSTRATOR_MAX_MM / 1000).toFixed(2)} m. Choose a page, or a scale such as 1 : 50.`);
+    if (o.page !== "drawing" && r.drawing.some((v, i) => v > r.artboard[i])) lines.push("At this scale the drawing is bigger than the page.");
     const missing = Object.entries(doc!.skipped);
     if (missing.length) lines.push(`Not drawn: ${missing.map(([what, n]) => `${what} (${n})`).join(", ")}.`);
     notes.replaceChildren(...lines.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
@@ -183,6 +230,13 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
       }
       img.src = url;
       if (old) URL.revokeObjectURL(old);
+      ratio = r.scale;
+      trueSize = r.drawing.map((v) => v * r.scale);
+      // The boxes always show the size in use, except the one being typed in.
+      const show = (el: HTMLInputElement, v: number) => { if (el !== document.activeElement) el.value = String(+v.toPrecision(v < 1000 ? 4 : 6)); };
+      show(scale, r.scale);
+      sides.forEach((el, i) => { el.disabled = !(trueSize[i] > 0); show(el, r.drawing[i] / sideMm()); });
+      root.querySelectorAll(".d2s-unit").forEach((el) => { el.textContent = sideMm() === 1 ? "mm" : "in"; });
       say(o, r);
       go.disabled = false;
     } catch (e) {
@@ -196,11 +250,23 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
 
   let timer = 0;
   /** An option changed: the preview follows, and an SVG made before is out of date. */
-  function changed() {
-    const size = picked("d2s-size"), lines = picked("d2s-lines"), custom = size === "fit" && box("d2s-page").value === "custom";
-    $("d2s-page-f").hidden = size !== "fit";
-    $("d2s-w-f").hidden = $("d2s-h-f").hidden = !custom;
-    $("d2s-percent-f").hidden = size !== "scale";
+  function changed(e?: Event) {
+    const lines = picked("d2s-lines"), page = box("d2s-page").value;
+    const from = e?.target as HTMLInputElement, side = sides.indexOf(from);
+    if (from === scale) ratio = +scale.value;
+    if (side >= 0) ratio = +from.value > 0 ? trueSize[side] / (+from.value * sideMm()) : 0;
+    if (from === scale || side >= 0) fit.checked = false; // a typed size wins
+    if (from === box("d2s-page") && fit.checked && page === "drawing") ratio = 1; // back from a fitted page
+    if (from?.name === "d2s-for") {
+      const laser = from.value === "laser";
+      box(laser ? "d2s-l-hair" : "d2s-l-file").checked = true;
+      box("d2s-text").checked = !laser;
+      box("d2s-join").checked = true;
+      return changed();
+    }
+    $("d2s-for-note").textContent = picked("d2s-for") === "laser" ? "Hairlines, joined paths and no text. Untick layers you don't want cut, such as dimensions." : "Line widths and text as in the file.";
+    $("d2s-fit-f").hidden = page === "drawing";
+    $("d2s-custom").hidden = page !== "custom";
     $("d2s-scale-lines-f").hidden = lines !== "file";
     $("d2s-hair-note").hidden = lines !== "hairline";
     $("d2s-width-f").hidden = lines !== "fixed";
@@ -234,6 +300,7 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
   }
 
   wireDrop("d2s", async ([f]) => {
+    if (doc) { ratio = 1; fit.checked = true; } // a size typed for the last drawing says nothing about this one
     file = f; doc = null; turn++;
     go.disabled = true;
     problem.hidden = true;
@@ -269,7 +336,7 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
       const r = await ask<Drawn>({ options: options() });
       if (file !== f) return;
       const name = svgName(f.name);
-      showDone(result, "Done. Your drawing is now an SVG.", `${name} · ${sizeText(r.artboard, doc.units.name)} artboard · ${fmtBytes(new Blob([r.svg]).size)}`, downloadLink(r.svg, name, "image/svg+xml", "Download SVG"));
+      showDone(result, "Done. Your drawing is now an SVG.", `${name} · ${sizeText(r.artboard, doc.units.name)} page · ${fmtBytes(new Blob([r.svg]).size)}`, downloadLink(r.svg, name, "image/svg+xml", "Download SVG"));
       stepTo(root, 4);
     } catch (e) {
       if (file === f) showError(result, (e as Error).message);

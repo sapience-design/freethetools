@@ -3,7 +3,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
-import { PLATE } from "../tools/images/dxf-to-svg/tests/sample.js";
+import { PLATE, drawing, line } from "../tools/images/dxf-to-svg/tests/sample.js";
 
 // Every test fails on a page error, a request to another origin, or a CSP violation.
 test.beforeEach(async ({ page }) => {
@@ -33,7 +33,7 @@ async function save(page) {
 
 test("a drawing shows its size and layers, and nothing pushes the page sideways", async ({ page }) => {
   await open(page);
-  await expect(page.locator("#d2s-facts")).toHaveText("100 × 60 mm, true size · 4 paths, 3 closed");
+  await expect(page.locator("#d2s-facts")).toHaveText("100 × 60 mm, true size · 4 paths, 3 closed · 15 points");
   const img = page.locator("#d2s-view img");
   await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await expect(page.locator("#d2s-layers input")).toHaveCount(4);
@@ -69,11 +69,11 @@ test.describe("options", () => {
   test("options change the drawing, and an older result goes away", async ({ page }) => {
     await open(page);
     await save(page);
-    await page.click('label[for="d2s-fit"]');
-    await expect(page.getByRole("link", { name: "Download SVG" })).toHaveCount(0);
     await page.selectOption("#d2s-page", "a3");
+    await expect(page.getByRole("link", { name: "Download SVG" })).toHaveCount(0);
     await expect(page.locator("#d2s-facts")).toContainText("scale 3.");
     await page.getByLabel("Notes (1)").uncheck();
+    await page.locator("#d2s-more summary").click();
     await page.getByLabel("Merge layers into one").check();
     await page.click('label[for="d2s-l-hair"]');
     await page.click('label[for="d2s-c-black"]');
@@ -82,6 +82,59 @@ test.describe("options", () => {
     expect(svg.match(/<g /g)).toHaveLength(1);
     expect(svg).not.toContain("<text");
     expect([...new Set(svg.match(/stroke="[^"]+" stroke-width="[^"]+"/g))]).toEqual(['stroke="#000000" stroke-width="0.072"']);
+  });
+
+  test("the scale is a number: fitted to a page, typed, and back to true size", async ({ page }) => {
+    await open(page);
+    const scale = page.getByLabel("Scale 1 :"), facts = page.locator("#d2s-facts"), fits = page.getByLabel("Pick the scale that fits the page");
+    await expect(fits).toBeHidden();
+    await scale.fill("2");
+    await expect(facts).toContainText("50 × 30 mm, scale 1:2");
+    await page.selectOption("#d2s-page", "a4"); // the typed scale stays
+    await expect(facts).toContainText("50 × 30 mm, scale 1:2");
+    await fits.check();
+    await expect(scale).toHaveValue("0.3623");
+    await scale.fill("0.1");
+    await expect(fits).not.toBeChecked();
+    await expect(page.locator("#d2s-notes")).toContainText("bigger than the page");
+    await scale.fill("");
+    await expect(facts).toContainText("above zero");
+    await expect(page.locator("#d2s-go")).toBeDisabled();
+    await scale.fill("5");
+    expect(await save(page)).toContain('width="297mm" height="210mm"');
+    await fits.check();
+    await page.selectOption("#d2s-page", "drawing");
+    await expect(scale).toHaveValue("1");
+    await expect(facts).toContainText("100 × 60 mm, true size");
+  });
+
+  test("width and height set the scale, and keep to it when the unit changes", async ({ page }) => {
+    await open(page);
+    const width = page.getByLabel("Width (mm)", { exact: true }), height = page.getByLabel("Height (mm)", { exact: true }), scale = page.getByLabel("Scale 1 :");
+    await expect(width).toHaveValue("100");
+    await height.fill("120");
+    await expect(width).toHaveValue("200");
+    await expect(scale).toHaveValue("0.5");
+    await expect(page.locator("#d2s-facts")).toContainText("scale 2:1");
+    await page.selectOption("#d2s-units", "in");
+    await expect(page.getByLabel("Width (in)")).toHaveValue("200");
+  });
+
+  test("laser cutting gives hairlines and no text", async ({ page }) => {
+    await open(page);
+    await page.click('label[for="d2s-for-laser"]');
+    await expect(page.locator("#d2s-for-note")).toContainText("no text");
+    const svg = await save(page);
+    expect(svg).not.toContain("<text");
+    expect([...new Set(svg.match(/stroke-width="[^"]+"/g))]).toEqual(['stroke-width="0.072"']);
+  });
+
+  test("Simplify removes points and says how many", async ({ page }) => {
+    const wave = drawing(Array.from({ length: 1500 }, (_, i) => line("Wave", i / 10, Math.sin(i / 100) * 20, (i + 1) / 10, Math.sin((i + 1) / 100) * 20)).join(""));
+    await open(page, { ...plate, buffer: Buffer.from(wave) });
+    await expect(page.locator("#d2s-facts")).toContainText("1 path, 0 closed · 1,501 points");
+    await page.getByLabel("Simplify, up to (mm)").fill("0.05");
+    await expect(page.locator("#d2s-facts")).toContainText(/1,501 → \d\d points/);
   });
 
   test("a wrong option or no layers says so, and recovers", async ({ page }) => {

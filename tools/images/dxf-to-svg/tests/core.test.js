@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { HAIRLINE_PT, aciColour, decodeDxf, drawSvg, joinPaths, layerId, openDxf, plainMtext, svgName } from "../core.js";
+import { HAIRLINE_PT, aciColour, decodeDxf, drawSvg, joinPaths, simplifyPath, layerId, openDxf, plainMtext, svgName } from "../core.js";
 import { PLATE, arc, bytes, circle, drawing, dxf, line } from "./sample.js";
 
 const open = (entities, o) => openDxf(bytes(drawing(entities, o)));
@@ -37,16 +37,47 @@ test("a plate: true size, one closed outline, its own layers", () => {
   assert.match(r.svg, /width="100\.25mm" height="60\.25mm" viewBox="0 0 284\.173 170\.787"/);
 });
 
-test("size: units, percent and artboards", () => {
+test("size: units, scale and pages", () => {
   const doc = openDxf(bytes(PLATE));
   near(drawSvg(doc, { units: "in" }).drawing[0], 2540);
-  near(drawSvg(doc, { size: "scale", percent: 50 }).drawing[0], 50);
-  const a4 = drawSvg(doc, { size: "fit", page: "a4" });
+  near(drawSvg(doc, { scale: 2 }).drawing[0], 50);
+  near(drawSvg(doc, { scale: 0.5 }).drawing[0], 200);
+  const a4 = drawSvg(doc, { page: "a4" });
   assert.match(a4.svg, /width="297mm" height="210mm"/); // sideways, because the plate is wide
   near(a4.drawing[0], 297 - 2 * 10.5);
-  assert.match(drawSvg(doc, { size: "fit", page: "custom", pageWidth: 80, pageHeight: 200 }).svg, /width="80mm" height="200mm"/);
-  assert.throws(() => drawSvg(doc, { size: "scale", percent: 0 }), /above zero/);
-  assert.throws(() => drawSvg(doc, { size: "fit", page: "custom", pageWidth: 0, pageHeight: 10 }), /above zero/);
+  near(a4.scale, 100 / 276);
+  const half = drawSvg(doc, { page: "a4", scale: 2 }); // a scale on a page: the page stays, the drawing is centred on it
+  assert.deepEqual([half.artboard.map(Math.round), half.drawing.map(Math.round)], [[297, 210], [50, 30]]);
+  assert.match(drawSvg(doc, { page: "custom", pageWidth: 80, pageHeight: 200 }).svg, /width="80mm" height="200mm"/);
+  for (const scale of [0, -1, NaN]) assert.throws(() => drawSvg(doc, { scale }), /above zero/);
+  for (const scale of [null, 5]) assert.throws(() => drawSvg(doc, { page: "custom", pageWidth: 0, pageHeight: 10, scale }), /above zero/);
+  assert.match(drawSvg(doc, {}, { preview: true }).svg, /<rect /);
+  assert.doesNotMatch(a4.svg, /<rect /); // only the preview draws the page
+});
+
+test("simplify drops points a line does not need, and never moves it further than asked", () => {
+  const wave = { p: [0, 0], closed: false, s: Array.from({ length: 3000 }, (_, i) => [(i + 1) / 10, Math.sin((i + 1) / 100) * 20]) };
+  const got = simplifyPath(wave, 0.05), kept = [got.p, ...got.s];
+  assert.ok(kept.length < 200, `${kept.length} points left`);
+  assert.deepEqual(kept.at(-1), wave.s.at(-1));
+  let j = 0;
+  for (const [x, y] of wave.s) { // straight up or down is at least as far as the nearest point
+    while (kept[j + 1][0] < x) j++;
+    const [a, b] = [kept[j], kept[j + 1]], dx = b[0] - a[0], dy = b[1] - a[1];
+    assert.ok(Math.abs((x - a[0]) * dy - (y - a[1]) * dx) / Math.hypot(dx, dy) <= 0.05 + 1e-9);
+  }
+  const curve = [10, 0, 20, 5, 30, 5];
+  assert.deepEqual(simplifyPath({ p: [0, 0], closed: false, s: [[1, 0], [2, 0], curve, [31, 5], [32, 5]] }, 0.1).s, [[2, 0], curve, [32, 5]]);
+  const small = { p: [0, 0], closed: true, s: [[1, 0], [1, 1], [0, 1], [0, 0]] };
+  assert.deepEqual(simplifyPath(small, 5), small); // still a square, not a line
+});
+
+test("simplify is measured on the page, and says how many points it removed", () => {
+  const doc = open(Array.from({ length: 100 }, (_, i) => line("0", i, i % 2 ? 1 : 0, i + 1, i % 2 ? 0 : 1)).join(""));
+  const at = (o) => { const r = drawSvg(doc, o); return [r.pointsBefore, r.points]; };
+  assert.deepEqual(at({}), [101, 101]);
+  assert.deepEqual(at({ simplify: 0.5 }), [101, 101]); // 1 mm zigzags stay at true size
+  assert.deepEqual(at({ simplify: 0.5, scale: 10 }), [101, 2]); // and are 0.1 mm at 1:10
 });
 
 test("the file's unit, and a guess when it names none", () => {
@@ -60,8 +91,8 @@ test("lines, colours, layers and text follow the options", () => {
   const doc = openDxf(bytes(PLATE)), svg = (o) => drawSvg(doc, o).svg;
   assert.ok(svg({ lines: "hairline" }).includes(`stroke-width="${HAIRLINE_PT}"`));
   assert.ok(svg({ lines: "fixed", lineWidth: 2 }).includes('stroke-width="2"'));
-  assert.ok(svg({ size: "scale", percent: 200 }).includes('stroke-width="0.709"'));
-  assert.ok(svg({ size: "scale", percent: 200, scaleLines: true }).includes('stroke-width="1.417"'));
+  assert.ok(svg({ scale: 0.5 }).includes('stroke-width="0.709"'));
+  assert.ok(svg({ scale: 0.5, scaleLines: true }).includes('stroke-width="1.417"'));
   assert.deepEqual([...new Set(svg({ colours: "black" }).match(/#[0-9a-f]{6}/g))], ["#000000"]);
   assert.equal(count(svg({ mergeLayers: true }), /<g /g), 1);
   assert.equal(count(svg({ text: false }), /<text/g), 0);

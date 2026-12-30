@@ -1,6 +1,6 @@
 # DXF to SVG
 
-Reads a text DXF drawing and writes it as an SVG for Illustrator, Inkscape and other design apps: at true size, on named layers, with real curves and editable text. Options follow what a designer sets when importing CAD into Illustrator: size, unit, layers, line widths and colours.
+Reads a text DXF drawing and writes it as an SVG for Illustrator, Inkscape and other design apps: at true size, on named layers, with real curves and editable text. Options follow what a designer sets when importing CAD into Illustrator: width, height or scale, page, unit, layers, line widths, colours and Simplify.
 
 ## Files
 

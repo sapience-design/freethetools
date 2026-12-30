@@ -149,7 +149,7 @@ test("DXF to SVG: an SVG file, with the layers and size in the data", async () =
   assert.match(r.summary, /100 × 60 mm, 4 paths, 3 closed/);
   assert.deepEqual(r.data.layers.map((l) => l.name), ["Cut", "Fold & bend", "Notes", "Guides"]);
   await assert.rejects(call("convert_dxf_to_svg", { file: f, layers: ["Walls"] }), /no layer named Walls.*Cut/);
-  await assert.rejects(call("convert_dxf_to_svg", { file: f, size: "fit", page: "custom" }), /pageWidth and pageHeight/);
+  await assert.rejects(call("convert_dxf_to_svg", { file: f, page: "custom" }), /pageWidth and pageHeight/);
 });
 
 test("photo metadata: removes the EXIF block from a JPEG", async () => {
