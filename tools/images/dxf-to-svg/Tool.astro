@@ -8,7 +8,7 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
 <section class="tool" id="d2s-tool" aria-label="DXF to SVG">
   <Step n={1} title="Choose your DXF file">
     <DropZone prefix="d2s" toolId="images/dxf-to-svg" category="images" name="DXF to SVG" accept=".dxf" title="Drop your DXF file here" hint="From AutoCAD, Fusion, SolidWorks or any CAD program" button="Choose DXF file" />
-    <div class="result" id="d2s-problem" aria-live="polite" hidden></div>
+    <div class="result" id="d2s-problem" hidden></div>
   </Step>
 
   <Step n={2} title="Set size, layers and lines" state="later">
@@ -91,7 +91,7 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
   .d2s-view :global(.pv) { display: block; }
   .d2s-view :global(img) { display: block; width: 100%; height: clamp(240px, 42vw, 460px); padding: 12px; object-fit: contain; background: #fff; border: 1.5px solid var(--hair); border-radius: var(--r-lg); }
   .d2s-facts { font-weight: 650; }
-  .d2s-facts:empty, .d2s-notes:empty { display: none; }
+  .d2s-notes:empty { display: none; }
   .d2s-notes { margin: 0; padding-left: 20px; font-size: 15px; color: var(--soft); }
   .d2s-layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 0 16px; }
   .d2s-layers :global(.check) { min-width: 0; }
