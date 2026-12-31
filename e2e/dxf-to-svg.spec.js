@@ -245,6 +245,7 @@ test.describe("options", () => {
     const [bigger, left] = await wide();
     expect(bigger).toBe(true);
     expect(left).toBeGreaterThan(0); // the middle stays in the middle
+    await page.locator("#d2s-scroll").hover(); // the click on Zoom in may have scrolled the drawing out of the window
     const { x, y, width, height } = await page.locator("#d2s-scroll").boundingBox();
     await page.mouse.move(x + width / 2, y + height / 2);
     await page.mouse.down();
