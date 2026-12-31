@@ -53,6 +53,38 @@ test("a drawing opens in the workspace, and nothing pushes the page sideways", a
   expect(violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
 });
 
+test("full screen: the drawing and every setting together, and back again", async ({ page, isMobile }) => {
+  await open(page);
+  const full = page.locator("#d2s-full"), scale = page.getByLabel("Scale 1 :");
+  await expect(facts(page)).toHaveText("True size, in millimetres");
+  await page.getByRole("button", { name: "Full screen" }).click();
+  await expect(full).toBeVisible();
+  await expect(full.getByRole("button", { name: "Close" })).toBeFocused();
+  const drawingBox = await page.locator("#d2s-view").boundingBox(), settings = await page.locator("#d2s-set").boundingBox();
+  if (isMobile) expect(settings.y).toBeGreaterThan(drawingBox.y + drawingBox.height - 1); // under the drawing
+  else expect(settings.x).toBeGreaterThan(drawingBox.x + drawingBox.width - 2); // to its right
+  // The settings scroll and the drawing stays.
+  await page.getByLabel("Colours").selectOption("black");
+  await expect(page.locator("#d2s-view")).toBeInViewport({ ratio: 0.99 });
+  expect(await full.evaluate((d) => d.scrollWidth <= innerWidth)).toBe(true);
+  const { violations } = await new AxeBuilder({ page }).include("#d2s-full").analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
+  await scale.fill("2");
+  await expect(page.locator("#d2s-across")).toHaveText("50 mm");
+  const svg = await save(page);
+  expect(svg).toContain('stroke="#000000"');
+  await page.keyboard.press("Escape");
+  await expect(full).toBeHidden();
+  await expect(page.getByRole("button", { name: "Full screen" })).toBeFocused();
+  await expect(scale).toHaveValue("2"); // the same workspace, so nothing is lost
+  await expect(page.locator("#d2s-layers")).toBeHidden(); // More settings is as it was
+  // A file that can't be read goes back to the page, where the message is.
+  await page.getByRole("button", { name: "Full screen" }).click();
+  await page.setInputFiles("#d2s-file", { name: "house.dwg", mimeType: "", buffer: Buffer.from("AC1032\0\0\0") });
+  await expect(full).toBeHidden();
+  await expect(page.locator("#d2s-problem")).toContainText("This is a DWG file");
+});
+
 test.describe("options", () => {
   test.skip(({ isMobile }) => isMobile, "file flows run once, on desktop");
 
@@ -234,13 +266,5 @@ test.describe("options", () => {
     await expect(page.locator("#d2s-problem")).toBeEmpty();
     await expect(page.getByRole("button", { name: "Open another" })).toBeVisible();
     await expect(button(page)).toBeEnabled();
-  });
-
-  test("the drawing opens full screen", async ({ page }) => {
-    await open(page);
-    await expect(facts(page)).toHaveText("True size, in millimetres");
-    await page.getByRole("button", { name: "View photo full screen" }).click();
-    await expect(page.locator("#fv-stage img.fv-pic")).toBeVisible();
-    await page.keyboard.press("Escape");
   });
 });

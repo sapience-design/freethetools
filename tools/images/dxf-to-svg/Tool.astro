@@ -1,6 +1,7 @@
 ---
 // DXF to SVG: one workspace. The drawing on top, its size and the Download button below it, and
-// everything else in More settings. Until a file is open, only the drop area shows.
+// everything else in More settings. Until a file is open, only the drop area shows. Full screen moves the
+// same workspace into a dialog: the drawing on the left and every setting on the right.
 import DropZone from "../../../src/components/DropZone.astro";
 import Icon from "../../../src/components/Icon.astro";
 import { DEFAULTS, HAIRLINE_PT } from "./core.js";
@@ -10,8 +11,9 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
     <div class="d2s-bar">
       <h2 class="d2s-file" id="d2s-name"></h2>
       <DropZone prefix="d2s" toolId="images/dxf-to-svg" category="images" name="DXF to SVG" accept=".dxf" title="Drop your DXF file here" hint="From AutoCAD, Fusion, SolidWorks or any CAD program" button="Choose DXF file" />
+      <button type="button" class="d2s-big" id="d2s-big"><Icon name="arrows-out" /><Icon name="x" /><span>Full screen</span></button>
     </div>
-    <div class="d2s-view pv" id="d2s-view">
+    <div class="d2s-view" id="d2s-view">
       <div class="d2s-scroll" id="d2s-scroll" role="group" aria-label="Your drawing"><img id="d2s-img" alt="Preview of your drawing" draggable="false"></div>
       {/* The size, along the edges of the drawing. The boxes below say the same, so a screen reader skips these. */}
       <div class="d2s-dim" id="d2s-across" aria-hidden="true" hidden><span></span></div>
@@ -95,19 +97,20 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
         </div>
       </details>
     </div>
+    {/* A screen reader misses the first words of a region that starts hidden. This one is always there, full screen too. */}
+    <p class="sr-only" id="d2s-status" role="status"></p>
   </div>
+  <dialog class="d2s-full" id="d2s-full" aria-label="DXF to SVG, full screen"></dialog>
   <div class="result" id="d2s-problem"></div>
-  {/* The workspace starts hidden, and a screen reader misses the first words of a hidden region. This one is always there. */}
-  <p class="sr-only" id="d2s-status" role="status"></p>
 </section>
 
 <style>
   .d2s-ws { container-type: inline-size; min-width: 0; border: 1.5px solid var(--edge); border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow); overflow: clip; }
   .d2s-bar { --bar-ink: var(--ink); --bar-hair: var(--hair); --bar-edge: var(--edge); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1.5px solid var(--hair); }
-  .d2s-file { min-width: 0; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .d2s-file { flex: 1; min-width: 0; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Before a file is open, the bar holds only the drop area, at its full size. After, the same drop area is the "Open another" button. */
   .empty .d2s-bar { display: block; padding: clamp(12px, 2vw, 18px); border: 0; }
-  .empty :is(.d2s-file, .d2s-view, .d2s-foot, .d2s-set) { display: none; }
+  .empty :is(.d2s-file, .d2s-big, .d2s-view, .d2s-foot, .d2s-set) { display: none; }
   .d2s-ws:not(.empty) :global(.drop) { flex: none; min-height: 0; padding: 0; border: 0; border-radius: var(--r); background: none; }
   .d2s-ws:not(.empty) :global(.drop > :is(.drop-shot, .drop-reading)) { display: none; }
   .d2s-ws:not(.empty) :global(.drop-card) { padding: 0; border: 0; background: none; }
@@ -116,6 +119,11 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
   .d2s-ws:not(.empty) :global(.drop-btn .ic) { display: none; }
   .d2s-ws:not(.empty) :global(.drop:hover .drop-btn) { border-color: var(--bar-edge); }
   .d2s-ws:not(.empty) :global(.drop[aria-busy="true"] > .drop-card) { visibility: visible; opacity: .55; }
+  .d2s-big { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-width: 44px; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--hair); border-radius: var(--r); background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; }
+  .d2s-big:hover { border-color: var(--edge); }
+  .d2s-big > :global(.ic:nth-of-type(2)), .d2s-full .d2s-big > :global(.ic:nth-of-type(1)) { display: none; }
+  .d2s-full .d2s-big > :global(.ic:nth-of-type(2)) { display: block; }
+  @container (max-width: 520px) { .d2s-big { padding: 0; } .d2s-big span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 
   /* The page is white in both themes, as part of the preview. The tint around it shows where it ends. */
   .d2s-view { position: relative; display: block; height: clamp(270px, 70vw, 460px); background: var(--well); overflow: hidden; }
@@ -133,7 +141,6 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
   .d2s-dim::after { border-right: 1.5px solid #7d776c; }
   .d2s-dim span { flex: none; padding: 0 7px; border-radius: 7px; background: var(--card); color: var(--ink); font-size: 13px; font-weight: 650; line-height: 22px; white-space: nowrap; }
   .d2s-tall { transform: rotate(-90deg); }
-  .d2s-view :global(.fv-open) { right: 12px; bottom: 12px; }
   .d2s-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 10px 14px; border-top: 1.5px solid var(--hair); }
   .d2s-facts { font-size: 15px; color: var(--soft); }
   .d2s-facts.err { color: var(--bad); font-weight: 650; }
@@ -189,12 +196,37 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
     .d2s-main { grid-template-columns: minmax(0, 1fr) 260px; }
     .d2s-more-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+
+  /* Full screen: the drawing stays in view while the settings scroll, below it on a phone and to its right from 640px. */
+  .d2s-full { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--card); color: var(--ink); overflow: hidden; }
+  .d2s-full::backdrop { background: var(--bg); }
+  :global(html:has(.d2s-full[open])) { overflow: hidden; }
+  .d2s-full .d2s-ws { display: grid; grid-template: "bar" auto "view" minmax(150px, 2fr) "foot" auto "set" minmax(0, 3fr) / minmax(0, 1fr); height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  .d2s-full .d2s-bar { grid-area: bar; }
+  .d2s-full .d2s-view { grid-area: view; height: auto; }
+  .d2s-full .d2s-foot { grid-area: foot; }
+  .d2s-full .d2s-set { grid-area: set; overflow: auto; overscroll-behavior: contain; }
+  .d2s-full .d2s-main, .d2s-full .d2s-more-body { grid-template-columns: minmax(0, 1fr); }
+  .d2s-full .d2s-more > summary { display: none; } /* every setting shows */
+  .d2s-full .d2s-more-body { padding-top: 16px; }
+  @media (min-width: 640px) {
+    .d2s-full .d2s-ws { grid-template: "bar bar" auto "view set" minmax(0, 1fr) "foot set" auto / minmax(0, 1fr) clamp(290px, 28vw, 380px); }
+    .d2s-full .d2s-set { border-top: 0; border-left: 1.5px solid var(--hair); }
+    .d2s-full .d2s-main { position: sticky; top: 0; z-index: 1; background: var(--card); } /* the size and Download stay in reach */
+  }
+  /* Too low for two areas that scroll, such as a page zoomed in to 400%: it all scrolls as one. */
+  @media (max-height: 520px) {
+    .d2s-full .d2s-main { position: static; }
+  }
+  @media (max-width: 639px) and (max-height: 520px) {
+    .d2s-full .d2s-ws { grid-template-rows: auto 200px auto auto; overflow: auto; }
+    .d2s-full .d2s-set { overflow: visible; }
+  }
 </style>
 
 <script>
   import { DEFAULTS, ILLUSTRATOR_MAX_MM, svgName } from "./core.js";
   import { wireDrop, compactDrop, donateLine, downloadLink, fmtBytes, showError } from "../../../src/lib/files";
-  import { viewButton, viewLabel } from "../../../src/lib/expand";
   const $ = (id: string) => document.getElementById(id)!;
   const box = (id: string) => $(id) as HTMLInputElement;
   const root = $("d2s-tool"), space = $("d2s-ws"), facts = $("d2s-facts"), notes = $("d2s-notes"), layerList = $("d2s-layers"), problem = $("d2s-problem");
@@ -262,7 +294,7 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
   // ---- The drawing, and zoom ----
   const scroll = $("d2s-scroll"), img = $("d2s-img") as HTMLImageElement, out = box("d2s-out"), fitView = box("d2s-fit-view"), into = box("d2s-in");
   const MAX_ZOOM = 16, MIN_ZOOM = 0.1, PAD = 36;
-  let shown: Blob | null = null, url = "", zoom = 1; // 1 fills the view
+  let url = "", zoom = 1; // 1 fills the view
   let base = { ratio, zoom }; // the scale and zoom last chosen: a new scale is shown against it, so half the size looks half the size
   let size: Drawn | null = null; // what the preview shows
   const across = $("d2s-across"), down = $("d2s-down");
@@ -271,6 +303,7 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
   const room = () => [scroll.offsetWidth, scroll.offsetHeight].map((v) => Math.max(v - 2 * PAD, 1) * zoom);
   /** Write the width and height along the edges of the drawing. Closer in, its edges are out of view. */
   function measure() {
+    if (!doc) return; // another file is being read
     const [w, h] = room(), view = [scroll.offsetWidth, scroll.offsetHeight];
     [across, down].forEach((el, i) => {
       el.hidden = !size || zoom > 1 || !(size.drawing[i] > 0);
@@ -284,12 +317,14 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
       el.style.top = `${view[1] / 2 - 12 - (i ? 0 : Math.min(off, view[1] / 2 - 14))}px`;
     });
   }
-  new ResizeObserver(measure).observe(scroll);
-  $("d2s-view").append(viewButton(viewLabel("photo"), () => ({ kind: "image", blob: shown!, name: svgName(file!.name) })));
+  let drawnIn = 0; // how much room the drawing was last drawn for
+  new ResizeObserver(() => {
+    measure();
+    if (doc && size && Math.abs(room()[0] + room()[1] - drawnIn) > drawnIn * 0.05) sharpenSoon(); // another size of window, or full screen
+  }).observe(scroll);
   function show(svg: string) {
-    shown = new Blob([svg], { type: "image/svg+xml" });
     if (url) URL.revokeObjectURL(url);
-    img.src = url = URL.createObjectURL(shown);
+    img.src = url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
   }
   /** Zoom keeps the middle of the view where it is. */
   function setZoom(z: number) {
@@ -312,13 +347,14 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
   /** Lines keep their thickness on screen: the same drawing again, with finer lines. */
   async function sharpen() {
     const mine = turn, at = zoom;
+    drawnIn = room()[0] + room()[1];
     try { const r = await ask<Drawn>({ options: options(), preview: room() }); if (mine === turn && at === zoom) show(r.svg); } catch { /* the settings already say what is wrong */ }
   }
   let zoomTimer = 0;
+  const sharpenSoon = () => { clearTimeout(zoomTimer); zoomTimer = window.setTimeout(sharpen, 150); };
   for (const [el, next] of [[out, () => (zoom < 1.6 ? 1 : zoom / 1.5)], [fitView, () => 1], [into, () => (zoom < 1 ? Math.min(1, zoom * 1.5) : zoom * 1.5)]] as const) el.addEventListener("click", () => {
     rezoom(next());
-    clearTimeout(zoomTimer);
-    if (doc) zoomTimer = window.setTimeout(sharpen, 150);
+    if (doc) sharpenSoon();
   });
   let grab: number[] | null = null; // a mouse drags the drawing; touch scrolls by itself
   scroll.addEventListener("pointerdown", (e) => {
@@ -329,6 +365,26 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
   });
   scroll.addEventListener("pointermove", (e) => { if (grab) scroll.scrollTo(grab[0] - e.clientX, grab[1] - e.clientY); });
   scroll.addEventListener("lostpointercapture", () => { grab = null; scroll.classList.remove("dragging"); });
+
+  // ---- Full screen: the same workspace, moved into a dialog and back ----
+  const full = $("d2s-full") as HTMLDialogElement, big = $("d2s-big"), moreBox = $("d2s-more") as HTMLDetailsElement;
+  let before = { y: 0, more: false };
+  big.addEventListener("click", () => {
+    if (full.open) return full.close();
+    before = { y: scrollY, more: moreBox.open };
+    moreBox.open = true;
+    full.append(space);
+    full.showModal();
+    big.lastElementChild!.textContent = "Close";
+    big.focus();
+  });
+  full.addEventListener("close", () => {
+    full.before(space);
+    moreBox.open = before.more;
+    big.lastElementChild!.textContent = "Full screen";
+    scrollTo({ top: before.y, behavior: "instant" });
+    big.focus({ preventScroll: true });
+  });
 
   // ---- Download ----
   const save = $("d2s-save"), saved = $("d2s-saved");
@@ -393,6 +449,7 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
     timer = 0;
     const mine = turn, o = options(), start = performance.now();
     drawing = true;
+    drawnIn = room()[0] + room()[1];
     try {
       const r = await ask<Drawn>({ options: o, preview: room() });
       if (mine !== turn) return;
@@ -466,6 +523,7 @@ import { DEFAULTS, HAIRLINE_PT } from "./core.js";
   /** The drop area becomes the "Open another" button once a drawing is open. */
   const pick = root.querySelector(".drop-btn")!, choose = pick.lastChild!, CHOOSE = choose.textContent!;
   function setOpen(on: boolean) {
+    if (!on) full.close();
     space.classList.toggle("empty", !on);
     compactDrop("d2s", on);
     choose.textContent = on ? "Open another" : CHOOSE;
