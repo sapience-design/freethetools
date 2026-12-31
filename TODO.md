@@ -1,6 +1,6 @@
 # Free the Tools — what is left
 
-*Single list. Update it as things move; delete what ships. Live state (2026-10-15): 37 tools in four languages (English, Norwegian, Spanish and Russian), 28 of them in the
+*Single list. Update it as things move; delete what ships. Live state (2026-12-30): 38 tools in four languages (English, Norwegian, Spanish and Russian), 29 of them in the
 npm package for AI assistants, with themes, search, sorting, anonymous usage totals, visit breakdowns and likes, all on freethetools.com.*
 
 ## Build (Claude sessions or contributors)

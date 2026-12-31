@@ -198,7 +198,7 @@ export function detectType(bytes, name = "") {
 const EXT_TYPES = {
   pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
   svg: "image/svg+xml", csv: "text/csv", tsv: "text/tab-separated-values", json: "application/json", txt: "text/plain",
-  md: "text/markdown", html: "text/html", htm: "text/html",
+  md: "text/markdown", dxf: "image/vnd.dxf", html: "text/html", htm: "text/html",
 };
 
 /** Throw a plain-language error unless a file is one of the accepted media types. */

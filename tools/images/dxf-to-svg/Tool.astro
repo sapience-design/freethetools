@@ -1,0 +1,563 @@
+---
+// DXF to SVG: one workspace. The drawing on top, its size and the Download button below it, and
+// everything else in More settings. Until a file is open, only the drop area shows. Full screen moves the
+// same workspace into a dialog: the drawing on the left and every setting on the right.
+import DropZone from "../../../src/components/DropZone.astro";
+import Icon from "../../../src/components/Icon.astro";
+import { DEFAULTS, HAIRLINE_PT } from "./core.js";
+---
+<section class="tool" id="d2s-tool" aria-label="DXF to SVG">
+  <div class="d2s-ws empty" id="d2s-ws">
+    <div class="d2s-bar">
+      <h2 class="d2s-file" id="d2s-name"></h2>
+      <DropZone prefix="d2s" toolId="images/dxf-to-svg" category="images" name="DXF to SVG" accept=".dxf" title="Drop your DXF file here" hint="From AutoCAD, Fusion, SolidWorks or any CAD program" button="Choose DXF file" />
+      <button type="button" class="d2s-big" id="d2s-big"><Icon name="arrows-out" /><Icon name="x" /><span>Full screen</span></button>
+    </div>
+    <div class="d2s-view" id="d2s-view">
+      <div class="d2s-scroll" id="d2s-scroll" role="group" aria-label="Your drawing"><img id="d2s-img" alt="Preview of your drawing" draggable="false"></div>
+      {/* The size, along the edges of the drawing. The boxes below say the same, so a screen reader skips these. */}
+      <div class="d2s-dim" id="d2s-across" aria-hidden="true" hidden><span></span></div>
+      <div class="d2s-dim d2s-tall" id="d2s-down" aria-hidden="true" hidden><span></span></div>
+    </div>
+    <div class="d2s-foot">
+      <p class="d2s-facts" id="d2s-facts"></p>
+      <div class="d2s-zoom" role="group" aria-label="Zoom">
+        <button type="button" id="d2s-out" aria-label="Zoom out"><Icon name="minus" /></button>
+        <button type="button" id="d2s-fit-view" aria-label="Fit the drawing in view">Fit</button>
+        <button type="button" id="d2s-in" aria-label="Zoom in"><Icon name="plus" /></button>
+      </div>
+      <ul class="d2s-notes" id="d2s-notes"></ul>
+    </div>
+
+    <div class="d2s-set" id="d2s-set">
+      <div class="d2s-main">
+        <fieldset class="field d2s-sec">
+          <legend>Size in <span id="d2s-unit">mm</span></legend>
+          <div class="d2s-three">
+            <label class="field"><span>Width</span><input type="number" id="d2s-width-of" min="0" step="any" inputmode="decimal"></label>
+            <label class="field"><span>Height</span><input type="number" id="d2s-height-of" min="0" step="any" inputmode="decimal"></label>
+            <label class="field"><span>Scale 1 :</span><input type="number" id="d2s-scale" value="1" min="0" step="any" inputmode="decimal"></label>
+          </div>
+          <div id="d2s-units-here"></div>
+        </fieldset>
+        <div class="d2s-save">
+          <div class="result" id="d2s-save"></div>
+          <p class="hint" id="d2s-saved"></p>
+        </div>
+      </div>
+
+      <details class="d2s-more" id="d2s-more">
+        <summary><span><b>More settings</b><small>Layers, text, page, lines, colours</small></span><Icon name="plus" /></summary>
+        <div class="d2s-more-body">
+          <div class="d2s-col">
+            <fieldset class="field d2s-sec">
+              <legend>Layers</legend>
+              <div class="d2s-both" id="d2s-both">
+                <button type="button" id="d2s-all" aria-label="All layers">All</button><span aria-hidden="true">·</span><button type="button" id="d2s-none" aria-label="None of the layers">None</button>
+              </div>
+              <div class="d2s-layers" id="d2s-layers"></div>
+            </fieldset>
+            <div>
+              <label class="check"><input type="checkbox" id="d2s-text" checked> Keep text, as editable text</label>
+              <label class="check"><input type="checkbox" id="d2s-merge"> Merge layers into one</label>
+              <label class="check"><input type="checkbox" id="d2s-join" checked aria-describedby="d2s-join-note"> Clean up lines</label>
+              <small class="hint" id="d2s-join-note">Joins lines that touch, closes gaps up to 0.05 mm and removes doubled lines.</small>
+            </div>
+            <label class="field"><span>Simplify, up to (mm)</span><input type="number" id="d2s-simplify" value="0" min="0" max="1000" step="0.05" inputmode="decimal" aria-describedby="d2s-simplify-note"></label>
+            <small class="hint" id="d2s-simplify-note">Removes extra points. No line moves further than this. 0 is off.</small>
+            <p class="hint" id="d2s-counts"></p>
+          </div>
+          <div class="d2s-col">
+            <label class="field"><span>Page</span>
+              <select id="d2s-page"><option value="drawing">Drawing size</option><option value="a4">A4</option><option value="a3">A3</option><option value="a2">A2</option><option value="a1">A1</option><option value="letter">US Letter</option><option value="custom">Custom</option></select>
+            </label>
+            <div class="d2s-two" id="d2s-custom" hidden>
+              <label class="field"><span>Width (mm)</span><input type="number" id="d2s-w" value={DEFAULTS.pageWidth} min="1" inputmode="decimal"></label>
+              <label class="field"><span>Height (mm)</span><input type="number" id="d2s-h" value={DEFAULTS.pageHeight} min="1" inputmode="decimal"></label>
+            </div>
+            <label class="check" id="d2s-fit-f" hidden><input type="checkbox" id="d2s-fit" checked> Fit the drawing to the page</label>
+            <div id="d2s-units-there">
+              <label class="field" id="d2s-units-f"><span>One drawing unit is a</span>
+                <select id="d2s-units">
+                  <option value="file">From the file</option><option value="mm">Millimetre</option><option value="cm">Centimetre</option><option value="m">Metre</option>
+                  <option value="in">Inch</option><option value="ft">Foot</option><option value="pt">Point</option>
+                </select>
+              </label>
+            </div>
+            <label class="field"><span>Line width</span>
+              <select id="d2s-lines"><option value="file">From the file</option><option value="hairline">Hairline, for laser cutting</option><option value="fixed">One width</option></select>
+            </label>
+            <label class="check" id="d2s-scale-lines-f"><input type="checkbox" id="d2s-scale-lines"> Scale line widths too</label>
+            <small class="hint" id="d2s-hair-note" hidden>{HAIRLINE_PT} pt (0.001 inch), the width many laser cutters read as a cut.</small>
+            <label class="field" id="d2s-width-f" hidden><span>Width (pt)</span><input type="number" id="d2s-width" value={DEFAULTS.lineWidth} min="0.01" max="100" step="any" inputmode="decimal"></label>
+            <label class="field"><span>Colours</span>
+              <select id="d2s-colours"><option value="file">From the file, white as black</option><option value="black">All black</option></select>
+            </label>
+          </div>
+        </div>
+      </details>
+    </div>
+    {/* A screen reader misses the first words of a region that starts hidden. This one is always there, full screen too. */}
+    <p class="sr-only" id="d2s-status" role="status"></p>
+  </div>
+  <dialog class="d2s-full" id="d2s-full" aria-label="DXF to SVG, full screen"></dialog>
+  <div class="result" id="d2s-problem"></div>
+</section>
+
+<style>
+  .d2s-ws { container-type: inline-size; min-width: 0; border: 1.5px solid var(--edge); border-radius: var(--r-xl); background: var(--card); box-shadow: var(--shadow); overflow: clip; }
+  .d2s-bar { --bar-ink: var(--ink); --bar-hair: var(--hair); --bar-edge: var(--edge); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1.5px solid var(--hair); }
+  .d2s-file { flex: 1; min-width: 0; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Before a file is open, the bar holds only the drop area, at its full size. After, the same drop area is the "Open another" button. */
+  .empty .d2s-bar { display: block; padding: clamp(12px, 2vw, 18px); border: 0; }
+  .empty :is(.d2s-file, .d2s-big, .d2s-view, .d2s-foot, .d2s-set) { display: none; }
+  .d2s-ws:not(.empty) :global(.drop) { flex: none; min-height: 0; padding: 0; border: 0; border-radius: var(--r); background: none; }
+  .d2s-ws:not(.empty) :global(.drop > :is(.drop-shot, .drop-reading)) { display: none; }
+  .d2s-ws:not(.empty) :global(.drop-card) { padding: 0; border: 0; background: none; }
+  .d2s-ws:not(.empty) :global(.drop-card > :is(strong, small)) { display: none; }
+  .d2s-ws:not(.empty) :global(.drop-btn) { min-height: 44px; padding: 0 14px; border-color: var(--bar-hair); background: none; color: var(--bar-ink); font-size: 15px; } /* the drop area is light in dark mode too, so its own colours don't fit the bar */
+  .d2s-ws:not(.empty) :global(.drop-btn .ic) { display: none; }
+  .d2s-ws:not(.empty) :global(.drop:hover .drop-btn) { border-color: var(--bar-edge); }
+  .d2s-ws:not(.empty) :global(.drop[aria-busy="true"] > .drop-card) { visibility: visible; opacity: .55; }
+  .d2s-big { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-width: 44px; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--hair); border-radius: var(--r); background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; }
+  .d2s-big:hover { border-color: var(--edge); }
+  .d2s-big > :global(.ic:nth-of-type(2)), .d2s-full .d2s-big > :global(.ic:nth-of-type(1)) { display: none; }
+  .d2s-full .d2s-big > :global(.ic:nth-of-type(2)) { display: block; }
+  @container (max-width: 520px) { .d2s-big { padding: 0; } .d2s-big span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+
+  /* The page is white in both themes, as part of the preview. The tint around it shows where it ends. */
+  .d2s-view { position: relative; display: block; height: clamp(270px, 70vw, 460px); background: var(--well); overflow: hidden; }
+  .d2s-scroll { position: absolute; inset: 0; display: flex; overflow: auto; touch-action: pan-x pan-y; }
+  .d2s-scroll.zoomed { cursor: grab; }
+  .d2s-scroll.dragging { cursor: grabbing; user-select: none; }
+  .d2s-scroll:focus-visible { outline: 2.5px solid var(--ink); outline-offset: -4px; }
+  .d2s-scroll img { display: block; flex: none; width: 100%; height: 100%; max-width: none; margin: auto; padding: 36px; object-fit: contain; } /* the padding is PAD in the script */
+  .d2s-scroll img:not([src]) { visibility: hidden; }
+  .d2s-dim { position: absolute; display: flex; align-items: center; justify-content: center; gap: 6px; height: 24px; pointer-events: none; }
+  .d2s-dim[hidden] { display: none; }
+  .d2s-dim::before, .d2s-dim::after { content: ""; flex: 1 1 0; height: 9px; background: linear-gradient(#7d776c, #7d776c) center / 100% 1.5px no-repeat; }
+  .d2s-dim.bare::before, .d2s-dim.bare::after { display: none; }
+  .d2s-dim::before { border-left: 1.5px solid #7d776c; }
+  .d2s-dim::after { border-right: 1.5px solid #7d776c; }
+  .d2s-dim span { flex: none; padding: 0 7px; border-radius: 7px; background: var(--card); color: var(--ink); font-size: 13px; font-weight: 650; line-height: 22px; white-space: nowrap; }
+  .d2s-tall { transform: rotate(-90deg); }
+  .d2s-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 10px 14px; border-top: 1.5px solid var(--hair); }
+  .d2s-facts { font-size: 15px; color: var(--soft); }
+  .d2s-facts.err { color: var(--bad); font-weight: 650; }
+  .d2s-notes { grid-column: 1 / -1; margin: 10px 0 0; padding-left: 20px; font-size: 14px; color: var(--soft); overflow-wrap: anywhere; }
+  .d2s-notes:empty { display: none; }
+  .d2s-zoom { display: flex; border: 1.5px solid var(--hair); border-radius: 12px; }
+  .d2s-zoom button { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; }
+  .d2s-zoom button + button { border-left: 1.5px solid var(--hair); }
+  .d2s-zoom button:disabled { color: var(--muted); opacity: .55; cursor: default; }
+  .d2s-zoom button:not(:disabled):hover { background: var(--row-hover); }
+
+  .d2s-set { min-width: 0; border-top: 1.5px solid var(--hair); }
+  .d2s-main { display: grid; gap: 14px 24px; padding: 14px 16px 16px; border-bottom: 1.5px solid var(--hair); }
+  .d2s-sec { position: relative; min-width: 0; }
+  .d2s-sec > legend { float: left; margin-bottom: 4px; } /* a floated legend is laid out like any other item */
+  .d2s-set input[type="number"], .d2s-set select { min-height: 46px; padding-block: 8px; font-size: 16px; }
+  .d2s-three input[type="number"] { padding-inline: 10px; appearance: textfield; }
+  .d2s-three input::-webkit-inner-spin-button, .d2s-three input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+  .d2s-two, .d2s-three { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+  .d2s-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .d2s-three .field > span { font-size: 14px; white-space: nowrap; }
+  #d2s-units-here:not(:empty) { margin-top: 10px; }
+  .d2s-both { position: absolute; top: -10px; right: -6px; display: flex; align-items: center; }
+  .d2s-both button { min-width: 32px; min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .d2s-layers { max-height: 300px; margin: 0 -4px; padding: 0 4px; overflow: auto; }
+  .d2s-layers :global(.check) { min-height: 34px; gap: 10px; }
+  .d2s-layers :global(.check input) { width: 20px; height: 20px; margin: 0; }
+  .d2s-layers :global(.d2s-name) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .d2s-layers :global(.d2s-count) { flex: none; font-size: 14px; color: var(--muted); }
+  .d2s-layers :global(.d2s-swatch) { flex: none; width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid var(--edge); }
+  @media (pointer: coarse) { .d2s-layers :global(.check) { min-height: 44px; } }
+
+  .d2s-more summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 12px 16px; list-style: none; cursor: pointer; }
+  .d2s-more summary::-webkit-details-marker { display: none; }
+  .d2s-more summary > span { display: grid; gap: 2px; }
+  .d2s-more summary b { font-weight: 650; }
+  .d2s-more summary small { font-size: 14px; color: var(--soft); }
+  .d2s-more summary :global(.ic) { flex: none; transition: transform .2s; }
+  .d2s-more[open] summary :global(.ic) { transform: rotate(45deg); }
+  .d2s-more summary:focus-visible { outline: 2.5px solid var(--ink); outline-offset: -4px; border-radius: var(--r); }
+  .d2s-more-body { display: grid; align-items: start; gap: 16px 32px; padding: 10px 16px 18px; }
+  .d2s-col { display: grid; align-content: start; gap: 12px; min-width: 0; }
+  .d2s-col .check input { margin: 0; }
+  .d2s-col > .check { margin-block: -6px; }
+  .d2s-col > .hint { margin-top: -6px; }
+  #d2s-counts:empty, #d2s-saved:empty { display: none; }
+  .d2s-save { display: grid; align-content: end; gap: 8px; min-width: 0; }
+  .d2s-save :global(.btn) { width: 100%; }
+  #d2s-saved { overflow-wrap: anywhere; }
+  #d2s-problem:empty { display: none; }
+
+  @container (min-width: 700px) {
+    .d2s-main { grid-template-columns: minmax(0, 1fr) 260px; }
+    .d2s-more-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  /* Full screen: the drawing stays in view while the settings scroll, below it on a phone and to its right from 640px. */
+  .d2s-full { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--card); color: var(--ink); overflow: hidden; }
+  .d2s-full::backdrop { background: var(--bg); }
+  :global(html:has(.d2s-full[open])) { overflow: hidden; }
+  .d2s-full .d2s-ws { display: grid; grid-template: "bar" auto "view" minmax(150px, 2fr) "foot" auto "set" minmax(0, 3fr) / minmax(0, 1fr); height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  .d2s-full .d2s-bar { grid-area: bar; }
+  .d2s-full .d2s-view { grid-area: view; height: auto; }
+  .d2s-full .d2s-foot { grid-area: foot; }
+  .d2s-full .d2s-set { grid-area: set; overflow: auto; overscroll-behavior: contain; }
+  .d2s-full .d2s-main, .d2s-full .d2s-more-body { grid-template-columns: minmax(0, 1fr); }
+  .d2s-full .d2s-more > summary { display: none; } /* every setting shows */
+  .d2s-full .d2s-more-body { padding-top: 16px; }
+  @media (min-width: 640px) {
+    .d2s-full .d2s-ws { grid-template: "bar bar" auto "view set" minmax(0, 1fr) "foot set" auto / minmax(0, 1fr) clamp(290px, 28vw, 380px); }
+    .d2s-full .d2s-set { border-top: 0; border-left: 1.5px solid var(--hair); }
+    .d2s-full .d2s-main { position: sticky; top: 0; z-index: 1; background: var(--card); } /* the size and Download stay in reach */
+  }
+  /* Too low for two areas that scroll, such as a page zoomed in to 400%: it all scrolls as one. */
+  @media (max-height: 520px) {
+    .d2s-full .d2s-main { position: static; }
+  }
+  @media (max-width: 639px) and (max-height: 520px) {
+    .d2s-full .d2s-ws { grid-template-rows: auto 200px auto auto; overflow: auto; }
+    .d2s-full .d2s-set { overflow: visible; }
+  }
+</style>
+
+<script>
+  import { DEFAULTS, ILLUSTRATOR_MAX_MM, svgName } from "./core.js";
+  import { wireDrop, compactDrop, donateLine, downloadLink, fmtBytes, showError } from "../../../src/lib/files";
+  const $ = (id: string) => document.getElementById(id)!;
+  const box = (id: string) => $(id) as HTMLInputElement;
+  const root = $("d2s-tool"), space = $("d2s-ws"), facts = $("d2s-facts"), notes = $("d2s-notes"), layerList = $("d2s-layers"), problem = $("d2s-problem");
+
+  type Layer = { name: string; colour: string; hidden: boolean; objects: number };
+  type Facts = { layers: Layer[]; units: { name: string; mm: number; known: boolean }; skipped: Record<string, number> };
+  type Drawn = { svg: string; drawing: number[]; artboard: number[]; scale: number; paths: number; closed: number; points: number; pointsBefore: number; doubles: number };
+
+  /** Show a message, and have a screen reader say it. */
+  const tell = (el: HTMLElement, text: string) => { el.textContent = $("d2s-status").textContent = text; };
+
+  // ---- The worker reads and draws ----
+  const LOAD_FAILED = "The converter could not load. Reload the page and try again.";
+  const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+  const waiting = new Map<number, { ok: (r: any) => void; fail: (e: Error) => void }>();
+  let nextId = 1;
+  worker.onmessage = ({ data }) => {
+    const job = waiting.get(data.id);
+    waiting.delete(data.id);
+    if (data.ok) job?.ok(data.result); else job?.fail(new Error(data.message));
+  };
+  worker.onerror = () => {
+    for (const job of waiting.values()) job.fail(new Error(LOAD_FAILED));
+    waiting.clear();
+  };
+  const ask = <T,>(message: object, transfer: Transferable[] = []) => new Promise<T>((ok, fail) => {
+    const id = nextId++;
+    waiting.set(id, { ok, fail });
+    worker.postMessage({ id, ...message }, transfer);
+  });
+
+  // ---- Size, scale and the other settings ----
+  let file: File | null = null, doc: Facts | null = null;
+  let turn = 0; // counts changes, so a slow old answer never replaces a newer one
+  const scale = box("d2s-scale"), fit = box("d2s-fit"), sides = [box("d2s-width-of"), box("d2s-height-of")];
+  let ratio = +scale.value; // the N in 1:N. The three size boxes show it, rounded
+  let trueSize = [0, 0]; // the chosen layers at 1:1, in mm
+  const IMPERIAL = ["in", "ft", "mils", "yards", "miles", "microinches"];
+  const unitName = () => (box("d2s-units").value === "file" ? doc!.units.name : box("d2s-units").value);
+  const sideMm = () => (IMPERIAL.includes(unitName()) ? 25.4 : 1);
+  const fitting = () => box("d2s-page").value !== "drawing" && fit.checked;
+  const options = (): typeof DEFAULTS => ({
+    page: box("d2s-page").value, pageWidth: +box("d2s-w").value, pageHeight: +box("d2s-h").value, scale: (fitting() ? null : ratio) as any,
+    units: box("d2s-units").value,
+    layers: [...layerList.querySelectorAll<HTMLInputElement>("input")].flatMap((el, i) => (el.checked ? [doc!.layers[i].name] : [])) as any,
+    mergeLayers: box("d2s-merge").checked, lines: box("d2s-lines").value, scaleLines: box("d2s-scale-lines").checked, lineWidth: Math.max(0.01, +box("d2s-width").value || DEFAULTS.lineWidth),
+    colours: box("d2s-colours").value, join: box("d2s-join").checked, simplify: +box("d2s-simplify").value, text: box("d2s-text").checked,
+  });
+
+  const count = (n: number, one = "", many = `${one}s`) => `${n.toLocaleString("en")}${one && ` ${n === 1 ? one : many}`}`;
+  function say(o: typeof DEFAULTS, r: Drawn) {
+    const ratio = r.scale < 1 ? `${+(1 / r.scale).toPrecision(3)}:1` : `1:${+r.scale.toPrecision(3)}`;
+    facts.classList.remove("err");
+    tell(facts, `${Math.abs(r.scale - 1) < 1e-6 ? "True size" : `Scale ${ratio}`}, in ${sideMm() === 1 ? "millimetres" : "inches"}`);
+    $("d2s-counts").textContent = `${count(r.paths, "path")}, ${r.closed} closed. ${r.points < r.pointsBefore ? `${count(r.pointsBefore)} → ` : ""}${count(r.points, "point")}.`;
+    const lines = [], missing = Object.entries(doc!.skipped);
+    if (o.units === "file" && !doc!.units.known) lines.push(`The file does not say its unit, so we read it as ${unitName() === "in" ? "inches" : "millimetres"}. If the size looks wrong, change the unit.`);
+    if (Math.max(...r.artboard) > ILLUSTRATOR_MAX_MM) lines.push(`Illustrator's normal artboard stops at ${(ILLUSTRATOR_MAX_MM / 1000).toFixed(2)} m. Choose a page, or a scale such as 1 : 50.`);
+    if (o.page !== "drawing" && r.drawing.some((v, i) => v > r.artboard[i])) lines.push("At this scale the drawing is bigger than the page.");
+    if (r.doubles) lines.push(`${count(r.doubles, "doubled line")} removed.`);
+    if (missing.length) lines.push(`Not drawn: ${missing.map(([what, n]) => `${what} (${n})`).join(", ")}.`);
+    notes.replaceChildren(...lines.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
+  }
+
+  // ---- The drawing, and zoom ----
+  const scroll = $("d2s-scroll"), img = $("d2s-img") as HTMLImageElement, out = box("d2s-out"), fitView = box("d2s-fit-view"), into = box("d2s-in");
+  const MAX_ZOOM = 16, MIN_ZOOM = 0.1, PAD = 36;
+  let url = "", zoom = 1; // 1 fills the view
+  let base = { ratio, zoom }; // the scale and zoom last chosen: a new scale is shown against it, so half the size looks half the size
+  let size: Drawn | null = null; // what the preview shows
+  const across = $("d2s-across"), down = $("d2s-down");
+  const short = (v: number) => String(+v.toPrecision(v < 1000 ? 4 : 6));
+  /** The room for the page on screen, in pixels. */
+  const room = () => [scroll.offsetWidth, scroll.offsetHeight].map((v) => Math.max(v - 2 * PAD, 1) * zoom);
+  /** Write the width and height along the edges of the drawing. Closer in, its edges are out of view. */
+  function measure() {
+    if (!doc) return; // another file is being read
+    const [w, h] = room(), view = [scroll.offsetWidth, scroll.offsetHeight];
+    [across, down].forEach((el, i) => {
+      el.hidden = !size || zoom > 1 || !(size.drawing[i] > 0);
+      if (el.hidden) return;
+      const px = Math.min(w / size!.artboard[0], h / size!.artboard[1]); // for each mm
+      const long = size!.drawing[i] * px, off = (size!.artboard[1 - i] * px) / 2 + 18; // from the middle of the view, just outside the page
+      el.lastElementChild!.textContent = `${short(size!.drawing[i] / sideMm())} ${sideMm() === 1 ? "mm" : "in"}`;
+      el.classList.toggle("bare", long < 110); // too short for lines beside the number
+      el.style.width = `${long}px`;
+      el.style.left = `${view[0] / 2 - long / 2 - (i ? Math.min(off, view[0] / 2 - 14) : 0)}px`;
+      el.style.top = `${view[1] / 2 - 12 - (i ? 0 : Math.min(off, view[1] / 2 - 14))}px`;
+    });
+  }
+  let drawnIn = 0; // how much room the drawing was last drawn for
+  new ResizeObserver(() => {
+    measure();
+    if (doc && size && Math.abs(room()[0] + room()[1] - drawnIn) > drawnIn * 0.05) sharpenSoon(); // another size of window, or full screen
+  }).observe(scroll);
+  function show(svg: string) {
+    if (url) URL.revokeObjectURL(url);
+    img.src = url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  }
+  /** Zoom keeps the middle of the view where it is. */
+  function setZoom(z: number) {
+    const mid = [(scroll.scrollLeft + scroll.clientWidth / 2) / scroll.scrollWidth, (scroll.scrollTop + scroll.clientHeight / 2) / scroll.scrollHeight];
+    zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+    img.style.width = img.style.height = `calc((100% - ${2 * PAD}px) * ${zoom} + ${2 * PAD}px)`; // set through CSSOM, which the security policy allows
+    scroll.scrollTo(mid[0] * scroll.scrollWidth - scroll.clientWidth / 2, mid[1] * scroll.scrollHeight - scroll.clientHeight / 2);
+    scroll.classList.toggle("zoomed", zoom > 1);
+    if (zoom > 1) scroll.tabIndex = 0; else scroll.removeAttribute("tabindex"); // the arrow keys move a zoomed drawing
+    // A button that goes off gives its focus to the next one.
+    const had = document.activeElement;
+    out.disabled = zoom <= 1;
+    fitView.disabled = zoom === 1;
+    into.disabled = zoom === MAX_ZOOM;
+    measure();
+    if (had === out || had === fitView) { if ((had as HTMLButtonElement).disabled) into.focus(); } else if (had === into && into.disabled) out.focus();
+  }
+  /** Zoom to a choice of the user's own, which later changes of scale start from. */
+  function rezoom(z: number) { setZoom(z); base = { ratio: ratio > 0 ? ratio : base.ratio, zoom }; }
+  /** Lines keep their thickness on screen: the same drawing again, with finer lines. */
+  async function sharpen() {
+    const mine = turn, at = zoom;
+    drawnIn = room()[0] + room()[1];
+    try { const r = await ask<Drawn>({ options: options(), preview: room() }); if (mine === turn && at === zoom) show(r.svg); } catch { /* the settings already say what is wrong */ }
+  }
+  let zoomTimer = 0;
+  const sharpenSoon = () => { clearTimeout(zoomTimer); zoomTimer = window.setTimeout(sharpen, 150); };
+  for (const [el, next] of [[out, () => (zoom < 1.6 ? 1 : zoom / 1.5)], [fitView, () => 1], [into, () => (zoom < 1 ? Math.min(1, zoom * 1.5) : zoom * 1.5)]] as const) el.addEventListener("click", () => {
+    rezoom(next());
+    if (doc) sharpenSoon();
+  });
+  let grab: number[] | null = null; // a mouse drags the drawing; touch scrolls by itself
+  scroll.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button || zoom <= 1 || e.target !== img) return;
+    grab = [e.clientX + scroll.scrollLeft, e.clientY + scroll.scrollTop];
+    scroll.setPointerCapture(e.pointerId);
+    scroll.classList.add("dragging");
+  });
+  scroll.addEventListener("pointermove", (e) => { if (grab) scroll.scrollTo(grab[0] - e.clientX, grab[1] - e.clientY); });
+  scroll.addEventListener("lostpointercapture", () => { grab = null; scroll.classList.remove("dragging"); });
+
+  // ---- Full screen: the same workspace, moved into a dialog and back ----
+  const full = $("d2s-full") as HTMLDialogElement, big = $("d2s-big"), moreBox = $("d2s-more") as HTMLDetailsElement;
+  let before = { y: 0, more: false };
+  big.addEventListener("click", () => {
+    if (full.open) return full.close();
+    before = { y: scrollY, more: moreBox.open };
+    moreBox.open = true;
+    full.append(space);
+    full.showModal();
+    big.lastElementChild!.textContent = "Close";
+    big.focus();
+  });
+  full.addEventListener("close", () => {
+    full.before(space);
+    moreBox.open = before.more;
+    big.lastElementChild!.textContent = "Full screen";
+    scrollTo({ top: before.y, behavior: "instant" });
+    big.focus({ preventScroll: true });
+  });
+
+  // ---- Download ----
+  const save = $("d2s-save"), saved = $("d2s-saved");
+  let wanted = false; // Download was pressed before the file was ready
+  let late = 0;
+  function putSave(el: HTMLElement) {
+    const old = save.querySelector("a"), had = save.contains(document.activeElement);
+    clearTimeout(late);
+    save.inert = false;
+    save.replaceChildren(el);
+    if (old) URL.revokeObjectURL(old.href);
+    if (had) el.focus();
+  }
+  /** The button while there is no finished file. Pressing it makes the file, then downloads it. */
+  function noFile(can: boolean) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn run";
+    b.textContent = "Download SVG";
+    b.disabled = !can;
+    b.addEventListener("click", () => { wanted = true; b.textContent = "Making the SVG…"; b.setAttribute("aria-busy", "true"); if (!timer && !drawing) make(); });
+    saved.textContent = "";
+    putSave(b);
+  }
+  /** A setting changed: the file can't be taken any more. The new one is usually here before anyone sees a difference. */
+  function outdated() {
+    saved.textContent = "";
+    save.inert = true;
+    clearTimeout(late);
+    late = window.setTimeout(() => noFile(true), 400);
+  }
+  async function make() {
+    const mine = turn, name = svgName(file!.name);
+    try {
+      const { svg } = await ask<Drawn>({ options: options() });
+      if (mine !== turn) return;
+      const link = downloadLink(svg, name, "image/svg+xml", "Download SVG");
+      link.classList.add("run");
+      link.addEventListener("click", () => {
+        tell(saved, `${name}, ${fmtBytes(new Blob([svg]).size)}`);
+        const card = donateLine();
+        if (card) root.append(card);
+      });
+      putSave(link);
+      if (wanted) { wanted = false; await Promise.resolve(); link.click(); } // the library sees the new link first
+    } catch (e) {
+      if (mine === turn) fail(e as Error);
+    }
+  }
+  function fail(e: Error) {
+    wanted = false;
+    tell(facts, e.message);
+    facts.classList.add("err");
+    notes.replaceChildren();
+    $("d2s-counts").textContent = "";
+    noFile(false);
+  }
+
+  // ---- Every change draws again ----
+  let timer = 0, drawing = false;
+  async function draw() {
+    timer = 0;
+    const mine = turn, o = options(), start = performance.now();
+    drawing = true;
+    drawnIn = room()[0] + room()[1];
+    try {
+      const r = await ask<Drawn>({ options: o, preview: room() });
+      if (mine !== turn) return;
+      show(r.svg);
+      ratio = r.scale;
+      trueSize = r.drawing.map((v) => v * r.scale);
+      // The boxes always show the size in use, except the one being typed in.
+      const put = (el: HTMLInputElement, v: number) => { if (el !== document.activeElement) el.value = short(v); };
+      put(scale, r.scale);
+      sides.forEach((el, i) => { el.disabled = !(trueSize[i] > 0); put(el, r.drawing[i] / sideMm()); });
+      $("d2s-unit").textContent = sideMm() === 1 ? "mm" : "inches";
+      size = r;
+      measure();
+      say(o, r);
+      drawing = false;
+      // Have the file ready before Download is pressed, unless the drawing is so heavy that it slows the next change.
+      if (wanted || performance.now() - start < 1000) make(); else noFile(true);
+    } catch (e) {
+      if (mine === turn) fail(e as Error);
+    } finally { if (mine === turn) drawing = false; }
+  }
+  function changed(e?: Event) {
+    const lines = box("d2s-lines").value, page = box("d2s-page").value;
+    const from = e?.target as HTMLInputElement, side = sides.indexOf(from);
+    if (from === scale) ratio = +scale.value;
+    if (side >= 0) ratio = +from.value > 0 ? trueSize[side] / (+from.value * sideMm()) : 0;
+    if (from === scale || side >= 0) fit.checked = false; // a typed size wins
+    if (from === box("d2s-page") && fit.checked && page === "drawing") ratio = 1; // back from a fitted page
+    $("d2s-fit-f").hidden = page === "drawing";
+    $("d2s-custom").hidden = page !== "custom";
+    $("d2s-scale-lines-f").hidden = lines !== "file";
+    $("d2s-hair-note").hidden = lines !== "hairline";
+    $("d2s-width-f").hidden = lines !== "fixed";
+    if (!doc) return;
+    if (from === scale || side >= 0) {
+      // On a page, the drawing changes on the page. Without one, it shrinks on screen; larger than the view, it fills the view.
+      if (page === "drawing" && ratio > 0) setZoom(Math.min(Math.max(1, base.zoom), (base.zoom * base.ratio) / ratio));
+    } else if (["d2s-page", "d2s-w", "d2s-h", "d2s-fit", "d2s-units"].includes(from?.id)) rezoom(1);
+    turn++;
+    if (!wanted) outdated();
+    clearTimeout(timer);
+    timer = window.setTimeout(draw, 150);
+  }
+  $("d2s-set").addEventListener("input", changed);
+  for (const [id, on] of [["d2s-all", true], ["d2s-none", false]] as const) $(id).addEventListener("click", () => {
+    layerList.querySelectorAll("input").forEach((el) => { el.checked = on; });
+    changed();
+  });
+
+  function showLayers({ layers }: Facts) {
+    const every = layers.every((l) => l.hidden); // every layer hidden in the file: show them all, rather than nothing
+    $("d2s-both").hidden = layers.length < 2;
+    layerList.replaceChildren(...layers.map((l) => {
+      const label = document.createElement("label"), input = document.createElement("input"), dot = document.createElement("span"), name = document.createElement("span"), objects = document.createElement("span");
+      label.className = "check";
+      input.type = "checkbox";
+      input.checked = every || !l.hidden;
+      dot.className = "d2s-swatch";
+      dot.style.background = l.colour; // set through CSSOM, which the security policy allows
+      dot.setAttribute("aria-hidden", "true");
+      name.className = "d2s-name";
+      name.textContent = l.name;
+      objects.className = "d2s-count";
+      objects.textContent = l.hidden ? "hidden" : l.objects.toLocaleString("en");
+      objects.title = count(l.objects, "object");
+      label.append(input, dot, name, " ", objects); // the space keeps the name and the count apart when read aloud
+      return label;
+    }));
+  }
+
+  /** The drop area becomes the "Open another" button once a drawing is open. */
+  const pick = root.querySelector(".drop-btn")!, choose = pick.lastChild!, CHOOSE = choose.textContent!;
+  function setOpen(on: boolean) {
+    if (!on) full.close();
+    space.classList.toggle("empty", !on);
+    compactDrop("d2s", on);
+    choose.textContent = on ? "Open another" : CHOOSE;
+  }
+
+  wireDrop("d2s", async ([f]) => {
+    if (doc) { ratio = 1; fit.checked = true; } // a size typed for the last drawing says nothing about this one
+    file = f; doc = null; turn++;
+    clearTimeout(timer);
+    timer = 0; drawing = false; wanted = false;
+    noFile(false);
+    problem.replaceChildren();
+    let opened: Facts;
+    try {
+      const bytes = await f.arrayBuffer();
+      opened = await ask<Facts>({ bytes }, [bytes]);
+    } catch (e) {
+      if (file !== f) return;
+      setOpen(false);
+      showError(problem, (e as Error).message, "This file can't be converted");
+      return;
+    }
+    if (file !== f) return; // another file was chosen meanwhile
+    doc = opened;
+    $("d2s-name").textContent = $("d2s-name").title = f.name;
+    showLayers(doc);
+    // The unit is asked up front only when the file does not name it.
+    $(doc.units.known ? "d2s-units-there" : "d2s-units-here").append($("d2s-units-f"));
+    img.removeAttribute("src");
+    facts.textContent = "";
+    size = null;
+    setOpen(true);
+    rezoom(1);
+    await draw();
+  });
+  changed(); // the browser may bring back old choices after a reload
+</script>

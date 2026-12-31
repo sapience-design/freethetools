@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { PDFDocument } from "pdf-lib";
 import { checkArgs, cleanArgs, detectType, fileFields, settingsOf, wireSchema } from "./contract.js";
 import { libraryEntry, logLine, parseLog } from "./library.js";
+import { PLATE } from "../../tools/images/dxf-to-svg/tests/sample.js";
 import { OPEN_PASSWORD, qpdf as realQpdf, withPassword, withRestrictions } from "../../tools/pdf/unlock/tests/helpers.js";
 
 const ROOT = new URL("../../", import.meta.url);
@@ -138,6 +139,17 @@ test("everyday tools", async () => {
   await assert.rejects(call("convert_time_zone", { time: "2026-07-01T09:00", from: "Mars/Base", to: ["UTC"] }), /isn't a time zone/);
   const u = await call("convert_units", { value: 100, category: "temperature", from: "C", to: "F" });
   assert.equal(u.data.result, 212);
+});
+
+test("DXF to SVG: an SVG file, with the layers and size in the data", async () => {
+  const f = { name: "plate.dxf", type: "image/vnd.dxf", bytes: new TextEncoder().encode(PLATE) };
+  const r = await call("convert_dxf_to_svg", { file: f, lines: "hairline" });
+  assert.equal(detectType(f.bytes, f.name), f.type);
+  assert.equal(r.files[0].name, "plate.svg");
+  assert.match(r.summary, /100 × 60 mm, 4 paths, 3 closed/);
+  assert.deepEqual(r.data.layers.map((l) => l.name), ["Cut", "Fold & bend", "Notes", "Guides"]);
+  await assert.rejects(call("convert_dxf_to_svg", { file: f, layers: ["Walls"] }), /no layer named Walls.*Cut/);
+  await assert.rejects(call("convert_dxf_to_svg", { file: f, page: "custom" }), /pageWidth and pageHeight/);
 });
 
 test("photo metadata: removes the EXIF block from a JPEG", async () => {

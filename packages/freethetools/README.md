@@ -111,7 +111,7 @@ Run `freethetools list` for the full list. Files are always paths on your comput
 | Group | Tools |
 |---|---|
 | PDF | `compress_pdf`, `add_to_pdf`, `list_pdf_form_fields`, `fill_pdf_form`, `images_to_pdf`, `merge_pdfs`, `arrange_pdf_pages`, `protect_pdf`, `rotate_pdf`, `split_pdf`, `unlock_pdf` |
-| Images | `remove_photo_metadata` |
+| Images | `convert_dxf_to_svg`, `remove_photo_metadata` |
 | Text | `convert_case`, `compare_texts`, `count_words` |
 | Data | `csv_to_json`, `json_to_csv`, `format_json` |
 | Developer | `base64_encode`, `base64_decode`, `generate_hash`, `decode_jwt`, `generate_password`, `make_qr_code`, `test_regex`, `url_encode`, `url_decode`, `generate_uuids` |
