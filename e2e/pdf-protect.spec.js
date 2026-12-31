@@ -91,6 +91,28 @@ test("the choices change what people may do", async ({ page }) => {
   expect(text).toMatch(/modify other: allowed/);
 });
 
+test("a PDF that finishes loading late leaves the cursor in the box someone is typing in", async ({ page }) => {
+  // Hold the second read of the file, the page count, until the person has reached the second box.
+  await page.addInitScript(() => {
+    const read = File.prototype.arrayBuffer;
+    let reads = 0;
+    File.prototype.arrayBuffer = async function () {
+      if (++reads === 2) await new Promise((go) => { window.__finishLoading = go; });
+      return read.call(this);
+    };
+  });
+  await page.goto("/pdf/protect/");
+  await page.setInputFiles("#ppw-file", sample);
+  await page.waitForFunction(() => window.__finishLoading);
+  await page.locator("#ppw-pw").fill(PW);
+  await page.locator("#ppw-pw2").focus();
+  await page.evaluate(() => window.__finishLoading());
+  await expect(page.locator("#ppw-go")).toBeEnabled();
+  await page.keyboard.type(PW);
+  await expect(page.locator("#ppw-pw")).toHaveValue(PW);
+  await expect(page.locator("#ppw-pw2")).toHaveValue(PW);
+});
+
 test("two passwords that differ, or none, are refused with a reason", async ({ page }) => {
   await page.goto("/pdf/protect/");
   await page.setInputFiles("#ppw-file", sample);

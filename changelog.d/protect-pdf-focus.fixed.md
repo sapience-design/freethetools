@@ -1,0 +1,1 @@
+- Protect PDF: the cursor stays in the box you are typing in when a large PDF finishes loading. It used to jump to the first password box.
