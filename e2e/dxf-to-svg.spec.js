@@ -42,9 +42,11 @@ test("a drawing opens in the workspace, and nothing pushes the page sideways", a
   await expect(page.getByRole("heading", { name: "plate.dxf" })).toBeVisible();
   const img = page.locator("#d2s-img");
   await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await expect(page.locator("#d2s-layers")).toBeHidden(); // only the size and Download, until More settings is opened
+  await expect(button(page)).toBeVisible();
+  await more(page);
   await expect(page.locator("#d2s-layers input")).toHaveCount(4);
   await expect(page.getByLabel("Guides hidden")).not.toBeChecked();
-  await more(page);
   await expect(page.locator("#d2s-counts")).toHaveText("4 paths, 3 closed. 15 points.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const { violations } = await new AxeBuilder({ page }).include("#d2s-tool").analyze();
@@ -133,6 +135,30 @@ test.describe("options", () => {
     await expect(width).toHaveValue("200");
   });
 
+  test("a smaller scale looks smaller, with its size along the edges", async ({ page }) => {
+    await open(page);
+    const across = page.locator("#d2s-across"), down = page.locator("#d2s-down"), fit = page.getByRole("button", { name: "Fit the drawing in view" });
+    const wide = async () => (await across.boundingBox()).width;
+    await expect(across).toHaveText("100 mm");
+    await expect(down).toHaveText("60 mm");
+    const full = await wide();
+    const scale = page.getByLabel("Scale 1 :");
+    await scale.fill("2");
+    await expect(across).toHaveText("50 mm");
+    expect((await wide()) / full).toBeCloseTo(0.5, 1);
+    await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+    await fit.click();
+    expect((await wide()) / full).toBeCloseTo(1, 1);
+    await scale.fill("4"); // half of what now fills the view
+    await expect(across).toHaveText("25 mm");
+    expect((await wide()) / full).toBeCloseTo(0.5, 1);
+    await scale.fill("0.5"); // larger than the view: it fills the view, and the numbers say how large it is
+    await expect(across).toHaveText("200 mm");
+    expect((await wide()) / full).toBeCloseTo(1, 1);
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(across).toBeHidden(); // its edges are out of view
+  });
+
   test("lines are cleaned up: doubled ones go, small gaps close", async ({ page }) => {
     const box = line("Cut", 0.04, 0, 80, 0) + line("Cut", 80, 0, 80, 50) + line("Cut", 80, 50, 0, 50) + line("Cut", 0, 50, 0, 0) + line("Cut", 80, 50, 80, 0);
     await open(page, { ...plate, buffer: Buffer.from(drawing(box)) });
@@ -154,6 +180,7 @@ test.describe("options", () => {
 
   test("no layers says so, and recovers", async ({ page }) => {
     await open(page);
+    await more(page);
     await page.getByRole("button", { name: "None of the layers" }).click();
     await expect(facts(page)).toHaveText("Choose at least one layer.");
     await expect(button(page)).toBeDisabled();

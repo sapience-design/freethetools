@@ -51,7 +51,7 @@ test("size: units, scale and pages", () => {
   assert.match(drawSvg(doc, { page: "custom", pageWidth: 80, pageHeight: 200 }).svg, /width="80mm" height="200mm"/);
   for (const scale of [0, -1, NaN]) assert.throws(() => drawSvg(doc, { scale }), /above zero/);
   for (const scale of [null, 5]) assert.throws(() => drawSvg(doc, { page: "custom", pageWidth: 0, pageHeight: 10, scale }), /above zero/);
-  assert.match(drawSvg(doc, {}, { preview: 1 }).svg, /<rect /);
+  assert.match(drawSvg(doc, {}, { preview: [900, 900] }).svg, /<rect /);
   assert.doesNotMatch(a4.svg, /<rect /); // only the preview draws the page
 });
 
@@ -249,4 +249,15 @@ test("crafted files: text stays text, and blocks can't multiply without end", ()
   const loop = dxf(0, "BLOCK", 2, "me", 10, 0, 20, 0) + circle("0", 0, 0, 1) + dxf(0, "INSERT", 8, "0", 2, "me", 10, 1, 20, 0, 0, "ENDBLK");
   assert.equal(open(dxf(0, "INSERT", 8, "0", 2, "me", 10, 0, 20, 0), { blocks: loop }).skipped["blocks nested too deep"], 1);
   assert.throws(() => open(circle("0", 1e300, 0, 1)), /damaged objects/);
+});
+
+test("the preview keeps lines equally thick on screen at every scale, and the file keeps the real width", () => {
+  const doc = open(line("Cut", 0, 0, 100, 0) + line("Cut", 100, 0, 100, 60));
+  const width = (svg) => +svg.match(/stroke-width="([\d.]+)"/)[1];
+  const onScreen = (scale, room) => {
+    const { svg } = drawSvg(doc, { scale }, { preview: room });
+    return width(svg) * (room[0] / +svg.match(/viewBox="0 0 ([\d.]+)/)[1]);
+  };
+  for (const [scale, size] of [[1, 800], [2, 400], [10, 80], [0.5, 800], [1, 4000]]) assert.ok(Math.abs(onScreen(scale, [size, size]) - 0.95) < 0.05, `1:${scale} at ${size} px: ${onScreen(scale, [size, size])}`);
+  assert.equal(width(drawSvg(doc, { scale: 1 }).svg), width(drawSvg(doc, { scale: 10 }).svg));
 });

@@ -777,9 +777,9 @@ export const svgName = (name) => `${name.replace(/\.dxf$/i, "")}.svg`;
  * Draw an opened DXF as an SVG.
  * @param {ReturnType<typeof openDxf>} doc
  * @param {Partial<typeof DEFAULTS>} options
- * @param {{ preview?: number }} [how] preview: how far the page is zoomed in. The drawing is then on a white page, with lines never thinner than a hair on screen
+ * @param {{ preview?: number[] | null }} [how] preview: the width and height on screen, in pixels, that the page has to fit in. The drawing is then on a white page, and its lines are as thick on screen as on paper, however small or large the drawing is shown
  */
-export function drawSvg(doc, options = {}, { preview = 0 } = {}) {
+export function drawSvg(doc, options = {}, { preview = null } = {}) {
   const o = { ...DEFAULTS, ...options };
   const wanted = o.layers ? new Set(o.layers) : new Set(doc.layers.filter((l) => !l.hidden).map((l) => l.name));
   const shapes = doc.shapes.filter((s) => wanted.has(s.layer.name) && (o.text || !s.text));
@@ -809,10 +809,11 @@ export function drawSvg(doc, options = {}, { preview = 0 } = {}) {
     if (o.lines === "fixed") return o.lineWidth;
     return s.wide ? s.wide * k : (s.weight < 0 ? 0.25 : s.weight / 100 || 0.05) * byWeight; // weight 0 is "as thin as possible"
   };
+  // In the preview: points for each pixel on screen. A width that is part of the drawing (a wide polyline) grows and shrinks with it.
+  const pixel = preview ? Math.max((page?.[0] ?? w * k) / preview[0], (page?.[1] ?? h * k) / preview[1]) : 0;
+  const shownAs = (s, width) => (preview ? Math.max(s.wide && o.lines === "file" ? width : width * (96 / 72) * pixel, 0.8 * pixel) : width);
   let edge = 0;
-  for (const s of shapes) if (!s.text) edge = Math.max(edge, strokeOf(s));
-  const least = preview ? (Math.max(w, h) * k) / 900 / preview : 0;
-  edge = Math.max(edge, least);
+  for (const s of shapes) if (!s.text) edge = Math.max(edge, shownAs(s, strokeOf(s)));
   // Without a page, the artboard is the drawing plus half a line, so the outer lines are not cut off.
   const [W, H] = page ?? [Math.max(w * k + edge, 1), Math.max(h * k + edge, 1)];
   const place = [k, 0, 0, -k, (W - w * k) / 2 - box[0] * k, (H + h * k) / 2 + box[1] * k];
@@ -854,7 +855,7 @@ export function drawSvg(doc, options = {}, { preview = 0 } = {}) {
       if (s.text) front.push(textOf(s));
       else if (s.fill) { back.push(`<path fill="${colourOf(s)}" fill-rule="evenodd" stroke="none" d="${dOf(s.paths.map(simpler))}"/>`); paths++; }
       else {
-        const width = Math.max(strokeOf(s), least), dash = dashOf(s, width);
+        const real = strokeOf(s), width = shownAs(s, real), dash = dashOf(s, Math.max(real, width));
         const look = `stroke="${colourOf(s)}" stroke-width="${round(width)}"${dash ? ` stroke-dasharray="${dash}"${/^0 | 0 /.test(dash) ? "" : ' stroke-linecap="butt"'}` : ""}`; // round ends only for dots: they shorten the gaps
         if (!strokes.has(look)) strokes.set(look, []);
         for (const p of s.paths) strokes.get(look).push(p);
