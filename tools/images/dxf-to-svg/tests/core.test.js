@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { HAIRLINE_PT, aciColour, decodeDxf, drawSvg, joinPaths, simplifyPath, layerId, openDxf, plainMtext, svgName } from "../core.js";
+import { HAIRLINE_PT, aciColour, decodeDxf, drawSvg, dropDoubles, joinPaths, simplifyPath, layerId, openDxf, plainMtext, svgName } from "../core.js";
 import { PLATE, arc, bytes, circle, drawing, dxf, line } from "./sample.js";
 
 const open = (entities, o) => openDxf(bytes(drawing(entities, o)));
@@ -51,7 +51,7 @@ test("size: units, scale and pages", () => {
   assert.match(drawSvg(doc, { page: "custom", pageWidth: 80, pageHeight: 200 }).svg, /width="80mm" height="200mm"/);
   for (const scale of [0, -1, NaN]) assert.throws(() => drawSvg(doc, { scale }), /above zero/);
   for (const scale of [null, 5]) assert.throws(() => drawSvg(doc, { page: "custom", pageWidth: 0, pageHeight: 10, scale }), /above zero/);
-  assert.match(drawSvg(doc, {}, { preview: true }).svg, /<rect /);
+  assert.match(drawSvg(doc, {}, { preview: 1 }).svg, /<rect /);
   assert.doesNotMatch(a4.svg, /<rect /); // only the preview draws the page
 });
 
@@ -180,6 +180,32 @@ test("joining: any order and direction, forks stay apart", () => {
   assert.ok(square[0].closed);
   assert.equal(joinPaths([l([0, 0], [1, 0]), l([1, 0], [2, 1]), l([1, 0], [2, -1])], 1e-3).length, 3);
   assert.equal(joinPaths([l([0, 0], [1, 0]), l([2, 0], [3, 0])], 1e-3).length, 2);
+});
+
+test("doubled lines go; shapes that share a side stay whole", () => {
+  const l = (a, b) => ({ p: a, s: [b], closed: false }), box = (x, y = 0) => ({ p: [x, y], s: [[x + 1, y], [x + 1, y + 1], [x, y + 1]], closed: true });
+  const left = (list) => dropDoubles(list, 1e-6).length;
+  assert.equal(left([l([0, 0], [1, 0]), l([1, 0], [0, 0]), l([0, 0], [2, 0])]), 2); // backwards too; a longer line stays
+  assert.equal(left([box(0), { p: [1, 1], s: [[1, 0], [0, 0], [0, 1], [1, 1]], closed: true }]), 1); // other start, other way round
+  assert.equal(left([l([1, 0], [1, 1]), box(0)]), 1); // a line on the side of a shape
+  assert.equal(left([box(0), box(2), box(1, 1), box(1, -1), box(1)]), 5); // the last has every side drawn already
+  const arc = [0, 1, 1, 2, 2, 2];
+  assert.equal(left([{ p: [0, 0], s: [arc], closed: false }, { p: [2, 2], s: [[1, 2, 0, 1, 0, 0]], closed: false }, { p: [0, 0], s: [[0, 1.1, 1, 2, 2, 2]], closed: false }]), 2);
+  const doc = open([0, 1].map(() => line("A", 0, 0, 9, 0) + line("B", 0, 0, 9, 0)).join(""));
+  assert.deepEqual([drawSvg(doc).doubles, drawSvg(doc).paths, drawSvg(doc, { join: false }).paths], [2, 2, 4]); // each layer keeps its own
+});
+
+test("gaps up to 0.05 mm are joined, at the drawing's size and on the page", () => {
+  const square = (gap) => open(line("0", gap, 0, 100, 0) + line("0", 100, gap, 100, 100) + line("0", 100, 100, 0, 100) + line("0", 0, 100, 0, 0));
+  const got = (gap, o) => { const r = drawSvg(square(gap), o); return [r.paths, r.closed]; };
+  assert.deepEqual(got(0.04), [1, 1]);
+  assert.deepEqual(got(0.06), [2, 0]);
+  assert.deepEqual(got(0.06, { scale: 50 }), [2, 0]); // a small scale does not close real gaps
+  assert.deepEqual(got(0.04, { scale: 0.1 }), [2, 0]); // 0.4 mm on the page
+  assert.deepEqual(got(0.04, { join: false }), [4, 0]);
+  // Details smaller than the gap keep their points.
+  const fine = open(Array.from({ length: 50 }, (_, i) => line("0", i / 50, 0, (i + 1) / 50, 0)).join("") + line("0", 0, 50, 100, 50));
+  assert.deepEqual([drawSvg(fine).paths, drawSvg(fine).points], [2, 53]);
 });
 
 test("layer ids are the names Illustrator reads back", () => {

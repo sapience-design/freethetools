@@ -24,20 +24,28 @@ const open = async (page, file = plate) => {
   await page.goto("/images/dxf-to-svg/");
   await page.setInputFiles("#d2s-file", file);
 };
+const facts = (page) => page.locator("#d2s-facts");
+const button = (page) => page.locator("#d2s-save .btn").first(); // a link once the file is ready, a button before
+const more = (page) => page.locator("#d2s-more summary").click();
 async function save(page) {
-  await page.click("#d2s-go");
-  const [d] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download SVG" }).click()]);
+  const [d] = await Promise.all([page.waitForEvent("download"), button(page).click()]);
   expect(d.suggestedFilename()).toBe("plate.svg");
   return readFileSync(await d.path(), "utf8");
 }
 
-test("a drawing shows its size and layers, and nothing pushes the page sideways", async ({ page }) => {
-  await open(page);
-  await expect(page.locator("#d2s-facts")).toHaveText("100 × 60 mm, true size · 4 paths, 3 closed · 15 points");
-  const img = page.locator("#d2s-view img");
+test("a drawing opens in the workspace, and nothing pushes the page sideways", async ({ page }) => {
+  await page.goto("/images/dxf-to-svg/");
+  await expect(page.locator("#d2s-set")).toBeHidden(); // only the drop area, until there is a drawing
+  await page.setInputFiles("#d2s-file", plate);
+  await expect(facts(page)).toHaveText("True size, in millimetres");
+  await expect(page.locator("#d2s-status")).toHaveText("True size, in millimetres"); // said aloud too
+  await expect(page.getByRole("heading", { name: "plate.dxf" })).toBeVisible();
+  const img = page.locator("#d2s-img");
   await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await expect(page.locator("#d2s-layers input")).toHaveCount(4);
-  await expect(page.getByLabel("Guides (hidden, 1)")).not.toBeChecked();
+  await expect(page.getByLabel("Guides hidden")).not.toBeChecked();
+  await more(page);
+  await expect(page.locator("#d2s-counts")).toHaveText("4 paths, 3 closed. 15 points.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const { violations } = await new AxeBuilder({ page }).include("#d2s-tool").analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
@@ -49,6 +57,7 @@ test.describe("options", () => {
   test("the saved SVG has the true size and keeps layers", async ({ page }) => {
     await open(page);
     const svg = await save(page);
+    await expect(page.locator("#d2s-saved")).toContainText("plate.svg, ");
     expect(svg).toContain('width="100.25mm" height="60.25mm"');
     // Measured by the browser: the outline is 100 x 60 mm, in points.
     const found = await page.evaluate((text) => {
@@ -66,18 +75,18 @@ test.describe("options", () => {
     expect(found.mm[1]).toBeCloseTo(60, 2);
   });
 
-  test("options change the drawing, and an older result goes away", async ({ page }) => {
+  test("settings change the drawing, and Download always gives the latest", async ({ page }) => {
     await open(page);
     await save(page);
-    await page.selectOption("#d2s-page", "a3");
-    await expect(page.getByRole("link", { name: "Download SVG" })).toHaveCount(0);
-    await expect(page.locator("#d2s-facts")).toContainText("scale 3.");
-    await page.getByLabel("Notes (1)").uncheck();
-    await page.locator("#d2s-more summary").click();
+    await more(page);
+    await page.getByRole("combobox", { name: "Page", exact: true }).selectOption("a3");
+    await expect(page.locator("#d2s-saved")).toBeEmpty();
+    await expect(facts(page)).toContainText("Scale 3.");
+    await page.getByLabel("Notes 1").uncheck();
     await page.getByLabel("Merge layers into one").check();
-    await page.click('label[for="d2s-l-hair"]');
-    await page.click('label[for="d2s-c-black"]');
-    const svg = await save(page);
+    await page.getByLabel("Colours").selectOption("black");
+    await page.getByRole("combobox", { name: "Line width", exact: true }).selectOption("hairline");
+    const svg = await save(page); // pressed at once, before the new file is ready
     expect(svg).toContain('width="420mm" height="297mm"');
     expect(svg.match(/<g /g)).toHaveLength(1);
     expect(svg).not.toContain("<text");
@@ -86,87 +95,123 @@ test.describe("options", () => {
 
   test("the scale is a number: fitted to a page, typed, and back to true size", async ({ page }) => {
     await open(page);
-    const scale = page.getByLabel("Scale 1 :"), facts = page.locator("#d2s-facts"), fits = page.getByLabel("Pick the scale that fits the page");
+    await more(page);
+    const scale = page.getByLabel("Scale 1 :"), paper = page.getByRole("combobox", { name: "Page", exact: true }), fits = page.getByLabel("Fit the drawing to the page");
     await expect(fits).toBeHidden();
     await scale.fill("2");
-    await expect(facts).toContainText("50 × 30 mm, scale 1:2");
-    await page.selectOption("#d2s-page", "a4"); // the typed scale stays
-    await expect(facts).toContainText("50 × 30 mm, scale 1:2");
+    await expect(facts(page)).toHaveText("Scale 1:2, in millimetres");
+    await paper.selectOption("a4"); // the typed scale stays
+    await expect(scale).toHaveValue("2");
     await fits.check();
     await expect(scale).toHaveValue("0.3623");
     await scale.fill("0.1");
     await expect(fits).not.toBeChecked();
     await expect(page.locator("#d2s-notes")).toContainText("bigger than the page");
     await scale.fill("");
-    await expect(facts).toContainText("above zero");
-    await expect(page.locator("#d2s-go")).toBeDisabled();
+    await expect(facts(page)).toContainText("above zero");
+    await expect(button(page)).toBeDisabled();
     await scale.fill("5");
+    await expect(facts(page)).toContainText("Scale 1:5");
     expect(await save(page)).toContain('width="297mm" height="210mm"');
     await fits.check();
-    await page.selectOption("#d2s-page", "drawing");
+    await paper.selectOption("drawing");
     await expect(scale).toHaveValue("1");
-    await expect(facts).toContainText("100 × 60 mm, true size");
+    await expect(facts(page)).toHaveText("True size, in millimetres");
   });
 
   test("width and height set the scale, and keep to it when the unit changes", async ({ page }) => {
     await open(page);
-    const width = page.getByLabel("Width (mm)", { exact: true }), height = page.getByLabel("Height (mm)", { exact: true }), scale = page.getByLabel("Scale 1 :");
+    const width = page.getByLabel("Width", { exact: true });
     await expect(width).toHaveValue("100");
-    await height.fill("120");
+    await page.getByLabel("Height", { exact: true }).fill("120");
     await expect(width).toHaveValue("200");
-    await expect(scale).toHaveValue("0.5");
-    await expect(page.locator("#d2s-facts")).toContainText("scale 2:1");
-    await page.selectOption("#d2s-units", "in");
-    await expect(page.getByLabel("Width (in)")).toHaveValue("200");
+    await expect(page.getByLabel("Scale 1 :")).toHaveValue("0.5");
+    await expect(facts(page)).toHaveText("Scale 2:1, in millimetres");
+    await more(page);
+    await page.getByLabel("One drawing unit is a").selectOption("in");
+    await expect(page.getByRole("group", { name: "Size in inches" })).toBeVisible();
+    await expect(width).toHaveValue("200");
   });
 
-  test("laser cutting gives hairlines and no text", async ({ page }) => {
-    await open(page);
-    await page.click('label[for="d2s-for-laser"]');
-    await expect(page.locator("#d2s-for-note")).toContainText("no text");
-    const svg = await save(page);
-    expect(svg).not.toContain("<text");
-    expect([...new Set(svg.match(/stroke-width="[^"]+"/g))]).toEqual(['stroke-width="0.072"']);
+  test("lines are cleaned up: doubled ones go, small gaps close", async ({ page }) => {
+    const box = line("Cut", 0.04, 0, 80, 0) + line("Cut", 80, 0, 80, 50) + line("Cut", 80, 50, 0, 50) + line("Cut", 0, 50, 0, 0) + line("Cut", 80, 50, 80, 0);
+    await open(page, { ...plate, buffer: Buffer.from(drawing(box)) });
+    await expect(page.locator("#d2s-notes")).toHaveText("1 doubled line removed.");
+    expect((await save(page)).match(/<path [^>]*Z"/g)).toHaveLength(1);
+    await more(page);
+    await page.getByLabel("Clean up lines").uncheck();
+    await expect(page.locator("#d2s-counts")).toContainText("5 paths, 0 closed.");
   });
 
   test("Simplify removes points and says how many", async ({ page }) => {
     const wave = drawing(Array.from({ length: 1500 }, (_, i) => line("Wave", i / 10, Math.sin(i / 100) * 20, (i + 1) / 10, Math.sin((i + 1) / 100) * 20)).join(""));
     await open(page, { ...plate, buffer: Buffer.from(wave) });
-    await expect(page.locator("#d2s-facts")).toContainText("1 path, 0 closed · 1,501 points");
+    await more(page);
+    await expect(page.locator("#d2s-counts")).toHaveText("1 path, 0 closed. 1,501 points.");
     await page.getByLabel("Simplify, up to (mm)").fill("0.05");
-    await expect(page.locator("#d2s-facts")).toContainText(/1,501 → \d\d points/);
+    await expect(page.locator("#d2s-counts")).toContainText(/1,501 → \d\d points/);
   });
 
-  test("a wrong option or no layers says so, and recovers", async ({ page }) => {
+  test("no layers says so, and recovers", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "Untick all" }).click();
-    await expect(page.locator("#d2s-facts")).toHaveText("Choose at least one layer.");
-    await expect(page.locator("#d2s-go")).toBeDisabled();
-    await page.getByRole("button", { name: "Tick all", exact: true }).click();
-    await expect(page.locator("#d2s-facts")).toContainText("200 × 60 mm"); // with the hidden guides
-    await expect(page.locator("#d2s-go")).toBeEnabled();
+    await page.getByRole("button", { name: "None of the layers" }).click();
+    await expect(facts(page)).toHaveText("Choose at least one layer.");
+    await expect(button(page)).toBeDisabled();
+    await page.getByRole("button", { name: "All layers" }).click();
+    await expect(page.getByLabel("Width", { exact: true })).toHaveValue("200"); // with the hidden guides
+    await expect(button(page)).toBeEnabled();
   });
 
-  test("a unit the file does not name can be changed", async ({ page }) => {
-    await open(page, { ...plate, buffer: Buffer.from(PLATE.replace("$INSUNITS\n70\n4", "$INSUNITS\n70\n0")) });
-    await expect(page.locator("#d2s-notes")).toContainText("read them as millimetres");
-    await page.selectOption("#d2s-units", "in");
-    await expect(page.locator("#d2s-facts")).toContainText("100 × 60 in");
-    await page.selectOption("#d2s-units", "m");
+  test("a file that names no unit asks for it up front", async ({ page }) => {
+    await open(page); // this one names its unit, so the question waits in More settings
+    const unit = page.getByLabel("One drawing unit is a");
+    await expect(facts(page)).toHaveText("True size, in millimetres");
+    await expect(unit).toBeHidden();
+    await page.setInputFiles("#d2s-file", { ...plate, buffer: Buffer.from(PLATE.replace("$INSUNITS\n70\n4", "$INSUNITS\n70\n0")) });
+    await expect(page.locator("#d2s-notes")).toContainText("read it as millimetres");
+    await expect(unit).toBeVisible();
+    await unit.selectOption("in");
+    await expect(facts(page)).toHaveText("True size, in inches");
+    await unit.selectOption("m");
     await expect(page.locator("#d2s-notes")).toContainText("Illustrator's normal artboard stops at 5.78 m");
+  });
+
+  test("zoom: closer, dragged, and back to fit", async ({ page }) => {
+    await open(page);
+    const wide = () => page.locator("#d2s-scroll").evaluate((e) => [e.scrollWidth > e.clientWidth, e.scrollLeft]);
+    const closer = page.getByRole("button", { name: "Zoom in" }), fit = page.getByRole("button", { name: "Fit the drawing in view" });
+    await expect(fit).toBeDisabled();
+    await closer.click();
+    await closer.click();
+    const [bigger, left] = await wide();
+    expect(bigger).toBe(true);
+    expect(left).toBeGreaterThan(0); // the middle stays in the middle
+    const { x, y, width, height } = await page.locator("#d2s-scroll").boundingBox();
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2 + 60, y + height / 2, { steps: 3 });
+    await page.mouse.up();
+    expect((await wide())[1]).toBeCloseTo(left - 60, 0);
+    const { violations } = await new AxeBuilder({ page }).include("#d2s-view").analyze(); // reached by keyboard too
+    expect(violations.map((v) => v.id)).toEqual([]);
+    await fit.click();
+    expect((await wide())[0]).toBe(false);
+    await expect(closer).toBeFocused(); // Fit went off, so focus moves on
   });
 
   test("a DWG gets a plain answer, and the next file works", async ({ page }) => {
     await open(page, { name: "house.dwg", mimeType: "", buffer: Buffer.from("AC1032\0\0\0") });
     await expect(page.locator("#d2s-problem")).toContainText("This is a DWG file. Save it as DXF");
-    await expect(page.locator("#d2s-go")).toBeDisabled();
+    await expect(page.getByText("Choose DXF file")).toBeVisible();
     await page.setInputFiles("#d2s-file", plate);
-    await expect(page.locator("#d2s-problem")).toBeHidden();
-    await expect(page.locator("#d2s-go")).toBeEnabled();
+    await expect(page.locator("#d2s-problem")).toBeEmpty();
+    await expect(page.getByRole("button", { name: "Open another" })).toBeVisible();
+    await expect(button(page)).toBeEnabled();
   });
 
-  test("the preview opens full screen", async ({ page }) => {
+  test("the drawing opens full screen", async ({ page }) => {
     await open(page);
+    await expect(facts(page)).toHaveText("True size, in millimetres");
     await page.getByRole("button", { name: "View photo full screen" }).click();
     await expect(page.locator("#fv-stage img.fv-pic")).toBeVisible();
     await page.keyboard.press("Escape");

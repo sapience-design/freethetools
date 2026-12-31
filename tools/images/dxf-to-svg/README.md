@@ -15,10 +15,11 @@ Reads a text DXF drawing and writes it as an SVG for Illustrator, Inkscape and o
 
 ## How it works
 
-- `openDxf` reads the file once and flattens blocks, dimensions and mirrored planes into paths and text, in drawing units. `drawSvg` places them on an artboard. It runs again on every change of an option.
+- `openDxf` reads the file once and flattens blocks, dimensions and mirrored planes into paths and text, in drawing units. `drawSvg` places them on an artboard. The page calls it on every change: once for the preview, then for the file.
 - One unit in the SVG is one point, Illustrator's own unit. `width` and `height` give the same size in millimetres, so other apps agree.
 - Arcs become curves of at most a quarter turn. Splines up to degree 3 without weights are exact; others get four curves for each span.
 - Layer ids are spelled the way Illustrator spells them (`_x30_` is layer 0). Inkscape reads its own `inkscape:label`.
+- Lines are cleaned up in this order: doubled lines go, ends that touch are joined, then gaps up to 0.05 mm between what is left. The gap is measured both in the drawing and on the page, and the smaller one counts.
 - White lines (AutoCAD colour 7) become black, because CAD draws on black and an artboard is white.
 
 ## Not drawn

@@ -27,6 +27,9 @@ export const PAGES = { a4: [210, 297], a3: [297, 420], a2: [420, 594], a1: [594,
 /** The width most laser cutters read as "cut here": 0.001 inch, in points. */
 export const HAIRLINE_PT = 0.072;
 
+/** Ends this close count as touching when lines are joined, in mm, as laser cutting programs do. */
+const GAP_MM = 0.05;
+
 export const DEFAULTS = {
   page: "drawing", // the drawing's own size, a key of PAGES, or "custom" with pageWidth and pageHeight in mm
   pageWidth: 300, pageHeight: 300,
@@ -38,7 +41,7 @@ export const DEFAULTS = {
   scaleLines: false,
   lineWidth: 0.5, // points, for "fixed"
   colours: "file", // file | black
-  join: true,
+  join: true, // drop doubled lines, then join lines whose ends touch
   simplify: 0, // how far a line may move, in mm on the page, to drop points it does not need
   text: true,
 };
@@ -606,6 +609,39 @@ function reverse({ p, s, closed }) {
 }
 
 /**
+ * Drop lines drawn twice, which a laser would cut twice. An open path goes when other paths already
+ * draw every piece of it. A closed shape goes only when the same shape is there already, so shapes
+ * that share their sides with neighbours stay whole.
+ */
+export function dropDoubles(paths, tolerance) {
+  if (paths.length < 2) return paths;
+  // shortcut: pieces must match end to end. A line that covers only a part of another stays.
+  const at = (x, y) => `${Math.round(x / tolerance)},${Math.round(y / tolerance)}`;
+  const piecesOf = (path) => {
+    const out = [];
+    let a = at(...path.p);
+    const add = (b, c1, c2) => { if (a !== b || c1) out.push(a < b || (a === b && c1 <= c2) ? `${a} ${c1} ${c2} ${b}` : `${b} ${c2} ${c1} ${a}`); a = b; };
+    for (const g of path.s) if (g.length === 2) add(at(g[0], g[1]), "", ""); else add(at(g[4], g[5]), at(g[0], g[1]), at(g[2], g[3]));
+    if (path.closed && a !== at(...path.p)) add(at(...path.p), "", "");
+    return out;
+  };
+  const drawn = new Set(), shapes = new Set(), gone = new Set();
+  for (const p of paths) if (p.closed) {
+    const pieces = piecesOf(p), shape = [...pieces].sort().join(";");
+    if (shapes.has(shape)) { gone.add(p); continue; }
+    shapes.add(shape);
+    for (const piece of pieces) drawn.add(piece);
+  }
+  // Long ones first, so a short line on top of a long path goes, and not the path.
+  for (const p of paths.filter((p) => !p.closed).sort((a, b) => b.s.length - a.s.length)) {
+    const pieces = piecesOf(p);
+    if (pieces.length && pieces.every((piece) => drawn.has(piece))) { gone.add(p); continue; }
+    for (const piece of pieces) drawn.add(piece);
+  }
+  return gone.size ? paths.filter((p) => !gone.has(p)) : paths;
+}
+
+/**
  * Join paths whose ends touch into one path, and close it when it comes back to its start. Where
  * three or more ends meet there is no one right way on, so paths stop there.
  */
@@ -741,9 +777,9 @@ export const svgName = (name) => `${name.replace(/\.dxf$/i, "")}.svg`;
  * Draw an opened DXF as an SVG.
  * @param {ReturnType<typeof openDxf>} doc
  * @param {Partial<typeof DEFAULTS>} options
- * @param {{ preview?: boolean }} [how] preview: on a white page, with lines never thinner than a hair on screen
+ * @param {{ preview?: number }} [how] preview: how far the page is zoomed in. The drawing is then on a white page, with lines never thinner than a hair on screen
  */
-export function drawSvg(doc, options = {}, { preview = false } = {}) {
+export function drawSvg(doc, options = {}, { preview = 0 } = {}) {
   const o = { ...DEFAULTS, ...options };
   const wanted = o.layers ? new Set(o.layers) : new Set(doc.layers.filter((l) => !l.hidden).map((l) => l.name));
   const shapes = doc.shapes.filter((s) => wanted.has(s.layer.name) && (o.text || !s.text));
@@ -775,7 +811,7 @@ export function drawSvg(doc, options = {}, { preview = false } = {}) {
   };
   let edge = 0;
   for (const s of shapes) if (!s.text) edge = Math.max(edge, strokeOf(s));
-  const least = preview ? Math.max(w, h) * k / 900 : 0;
+  const least = preview ? (Math.max(w, h) * k) / 900 / preview : 0;
   edge = Math.max(edge, least);
   // Without a page, the artboard is the drawing plus half a line, so the outer lines are not cut off.
   const [W, H] = page ?? [Math.max(w * k + edge, 1), Math.max(h * k + edge, 1)];
@@ -796,7 +832,15 @@ export function drawSvg(doc, options = {}, { preview = false } = {}) {
     return `<text transform="matrix(${t.join(" ")} ${round(m[4])} ${round(m[5])})" font-family="${s.font && !/^arial$/i.test(s.font) ? `${esc(s.font)}, ` : ""}Arial, sans-serif" font-size="${round(s.size * size)}"${s.anchor === "start" ? "" : ` text-anchor="${s.anchor}"`} fill="${colourOf(s)}" stroke="none" xml:space="preserve">${lines}</text>`;
   };
 
-  let paths = 0, closed = 0, points = 0, pointsBefore = 0;
+  let paths = 0, closed = 0, points = 0, pointsBefore = 0, doubles = 0;
+  // Ends that meet first. Then small gaps between what is left, so tiny details are never taken for gaps.
+  // The gap is at most 0.05 mm on the page and in the drawing itself, and never large beside the drawing.
+  const across = Math.hypot(w, h), gap = Math.min((GAP_MM * PT) / Math.max(k, real), across / 1000);
+  const tidy = (list) => {
+    const once = dropDoubles(list, across * 1e-6), joined = joinPaths(once, across * 1e-5);
+    doubles += list.length - once.length;
+    return gap > across * 1e-5 ? joinPaths(joined, gap) : joined;
+  };
   const simpler = (p) => {
     const q = o.simplify > 0 ? simplifyPath(p, (o.simplify * PT) / k) : p;
     pointsBefore += pointsOf(p);
@@ -817,7 +861,7 @@ export function drawSvg(doc, options = {}, { preview = false } = {}) {
       }
     }
     const lines = [];
-    for (const [look, list] of strokes) for (const p of o.join ? joinPaths(list, Math.hypot(w, h) * 1e-5) : list) {
+    for (const [look, list] of strokes) for (const p of o.join ? tidy(list) : list) {
       paths++;
       if (p.closed) closed++;
       lines.push(`<path ${look} d="${dOf([simpler(p)])}"/>`);
@@ -837,5 +881,5 @@ export function drawSvg(doc, options = {}, { preview = false } = {}) {
   const sheet = preview ? `<rect width="${round(W)}" height="${round(H)}" fill="#ffffff"/>\n` : ""; // the preview shows the page itself
   // One unit inside is one point, and the size is also given in mm: every app then agrees on the size.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${round(W / PT, 4)}mm" height="${round(H / PT, 4)}mm" viewBox="0 0 ${round(W)} ${round(H)}" fill="none" stroke-linecap="round" stroke-linejoin="round">\n${sheet}${body}\n</svg>\n`;
-  return { svg, drawing: [(w * k) / PT, (h * k) / PT], artboard: [W / PT, H / PT], scale: real / k, paths, closed, points, pointsBefore };
+  return { svg, drawing: [(w * k) / PT, (h * k) / PT], artboard: [W / PT, H / PT], scale: real / k, paths, closed, points, pointsBefore, doubles };
 }

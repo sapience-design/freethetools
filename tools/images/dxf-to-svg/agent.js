@@ -22,7 +22,7 @@ export default defineTools({
       scaleLines: { type: "boolean", description: "Scale the file's line widths with the drawing. Default: false." },
       lineWidth: { type: "number", minimum: 0.01, maximum: 100, description: "Line width in points, for lines fixed. Default: 0.5." },
       colours: { type: "string", enum: ["file", "black"], description: "Colours from the file, or all black. Default: file." },
-      join: { type: "boolean", description: "Join lines whose ends touch into one path, closed where possible. Default: true." },
+      join: { type: "boolean", description: "Remove doubled lines, then join lines whose ends touch, or are up to 0.05 mm apart, into one path, closed where possible. Default: true." },
       simplify: { type: "number", minimum: 0, maximum: 1000, description: "Remove points that straight lines do not need. No line moves further than this, in mm on the page. 0.05 suits most drawings. Default: 0, off." },
       text: { type: "boolean", description: "Keep text, as editable text. Default: true." },
     },
@@ -39,7 +39,7 @@ export default defineTools({
     const [w, h] = mm(r.drawing);
     return {
       summary: `Converted the drawing to SVG: ${w} × ${h} mm, ${r.paths} path${r.paths === 1 ? "" : "s"}, ${r.closed} closed.`,
-      data: { widthMm: w, heightMm: h, artboardMm: mm(r.artboard), scale: Number(r.scale.toPrecision(4)), points: r.points, units: doc.units.name, unitsNamedInFile: doc.units.known, layers: doc.layers, notDrawn: doc.skipped },
+      data: { widthMm: w, heightMm: h, artboardMm: mm(r.artboard), scale: Number(r.scale.toPrecision(4)), points: r.points, doubledLinesRemoved: r.doubles, units: doc.units.name, unitsNamedInFile: doc.units.known, layers: doc.layers, notDrawn: doc.skipped },
       files: [textFile(`${baseName(f.name)}.svg`, "image/svg+xml", r.svg)],
     };
   },
